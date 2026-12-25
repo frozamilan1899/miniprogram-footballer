@@ -1,6 +1,6 @@
 const app = getApp();
-const db = app.globalData.db;
-const _ = db.command;
+const db = app.globalData.db || {};
+const _ = db.command || {};
 
 import Notify from '../../miniprogram_npm/@vant/weapp/notify/notify';
 import Dialog from '../../miniprogram_npm/@vant/weapp/dialog/dialog';
@@ -72,6 +72,17 @@ Page({
   },
 
   onQuery: function(_this) {
+    // 云环境停用期间：活动列表暂不可用，仅显示空态（活动业务逻辑保留不动）
+    _this.queryAvatarUrl(_this);
+    _this.data.activities = [];
+    _this.data.dataLoaded = true;
+    _this.setData({
+      activities: [],
+      dataLoaded: true
+    });
+    wx.stopPullDownRefresh();
+    return;
+
     if (0 == _this.data.openid.length) return;
     // 加载头像
     _this.queryAvatarUrl(_this);
@@ -180,56 +191,16 @@ Page({
 
   queryAvatarUrl: function(_this) {
     if (0 == _this.data.openid.length) return;
-    _this.data.avatarUrl = app.globalData.avatarUrl;
-    db.collection(_this.data.avatarDbName).where({
-      _openid: _this.data.openid
-    }).get({
-      success: function (res) {
-        console.log(res);
-        if (res.data.length > 0) {
-          _this.data.avatarUrl = res.data[0].avatarUrl;
-          _this.setData({
-            avatarUrl: _this.data.avatarUrl
-          });
-          app.globalData.avatarUrl = _this.data.avatarUrl;
-        }
-      }
+    _this.data.avatarUrl = wx.getStorageSync(app.globalData.avatarKey) || app.globalData.avatarUrl;
+    app.globalData.avatarUrl = _this.data.avatarUrl;
+    _this.setData({
+      avatarUrl: _this.data.avatarUrl
     });
   },
 
   saveAvatarUrl: function(_this) {
-    db.collection(_this.data.avatarDbName).where({
-      _openid: _this.data.openid
-    }).get({
-      success: function (res) {
-        console.log(res);
-        // 存在就更新avatar url
-        if (res.data.length > 0) {
-          db.collection(_this.data.avatarDbName).where({
-            _openid: _this.data.openid
-          }).update({
-            data: {
-              avatarUrl: _this.data.avatarUrl
-            },
-            success: function (res) {
-              console.log(res);
-            }
-          });
-        }
-        // 不存在就添加avatar url
-        else {
-          db.collection(_this.data.avatarDbName).add({
-            data: {
-              avatarUrl: _this.data.avatarUrl
-            },
-            success: function (res) {
-              console.log(res); 
-            }
-          });
-        }
-        app.globalData.avatarUrl = _this.data.avatarUrl;
-      }
-    });
+    wx.setStorageSync(app.globalData.avatarKey, _this.data.avatarUrl);
+    app.globalData.avatarUrl = _this.data.avatarUrl;
   },
 
   deleteActivity: function (dataIndex, instance) {

@@ -1,7 +1,7 @@
 const app = getApp();
 var util = require('../../common-js/util.js');
-const db = app.globalData.db;
-const _ = db.command;
+const db = app.globalData.db || {};
+const _ = db.command || {};
 
 import Notify from '../../miniprogram_npm/@vant/weapp/notify/notify';
 import Dialog from '../../miniprogram_npm/@vant/weapp/dialog/dialog';
@@ -1107,19 +1107,7 @@ Page({
    */
   queryNoteRecord: function (_this) {
     console.log("query note record");
-    db.collection("notes").where({
-      _openid: app.globalData.openid
-    }).get({
-      success: function (res) {
-        console.log(res);
-        if (res.data.length > 0) {
-          _this.data.nameNote = res.data[0].nameNote;
-        }
-      },
-      fail: function (res) {
-        console.log(res);
-      }
-    });
+    _this.data.nameNote = wx.getStorageSync(app.globalData.noteKey) || '';
   },
 
   inputNameNote: function (e) {

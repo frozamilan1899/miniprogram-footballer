@@ -1,6 +1,6 @@
 const app = getApp();
-const db = app.globalData.db;
-const _ = db.command;
+const db = app.globalData.db || {};
+const _ = db.command || {};
 
 var util = require('../../common-js/util.js');
 

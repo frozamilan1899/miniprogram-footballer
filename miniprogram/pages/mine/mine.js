@@ -1,5 +1,5 @@
 const app = getApp();
-const db = app.globalData.db;
+const db = app.globalData.db || {};
 
 Page({
 
@@ -23,33 +23,14 @@ Page({
   },
 
   queryNoteRecord: function (_this) {
-    _this.data.avatarUrl = app.globalData.avatarUrl;
+    _this.data.avatarUrl = wx.getStorageSync(app.globalData.avatarKey) || app.globalData.avatarUrl;
+    app.globalData.avatarUrl = _this.data.avatarUrl;
+    _this.data.nameNote = wx.getStorageSync(app.globalData.noteKey) || '我的备注';
     _this.setData({
-      avatarUrl: _this.data.avatarUrl
+      avatarUrl: _this.data.avatarUrl,
+      nameNote: _this.data.nameNote
     });
-    db.collection("notes").where({
-      _openid: app.globalData.openid
-    }).get({
-      success: function (res) {
-        console.log(res);
-        if (res.data.length > 0) {
-          _this.data.nameNote = res.data[0].nameNote;
-        } else {
-          _this.data.nameNote = '我的备注';
-        }
-        _this.setData({
-          nameNote: _this.data.nameNote
-        });
-      },
-      complete: res => {
-        wx.stopPullDownRefresh();
-      }
-    });
-
-    // 10秒钟后没有数据返回，关闭loading
-    setTimeout(function () {
-      wx.stopPullDownRefresh();
-    }, 10000);
+    wx.stopPullDownRefresh();
   },
 
   openSettingPage: function() {

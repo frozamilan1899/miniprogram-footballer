@@ -1,5 +1,5 @@
 const app = getApp();
-const db = app.globalData.db;
+const db = app.globalData.db || {};
 
 import Notify from '../../miniprogram_npm/@vant/weapp/notify/notify';
 
@@ -30,7 +30,8 @@ Page({
   },
 
   onPullDownRefresh: function () {
-    _this.queryLocationRecord(_this);
+    this.queryLocationRecord(this);
+    wx.stopPullDownRefresh();
   },
 
   notify: function (tp, msg) {
@@ -104,76 +105,51 @@ Page({
 
   queryLocationRecord: function (_this) {
     console.log("query location record");
-    wx.showLoading({
-      title: '加载中...',
-    });
-    db.collection("locations").where({
-      _openid: app.globalData.openid
-    }).get({
-      success: function (res) {
-        console.log(res);
-        _this.data.locations = res.data;
-        _this.setData({
-          locations: _this.data.locations
-        });
-      },
-      fail: function (res) {
-        console.log(res);
-      },
-      complete: function (res) {
-        console.log(res);
-        wx.hideLoading();
-      }
+    _this.data.locations = wx.getStorageSync(app.globalData.locationsKey) || [];
+    _this.setData({
+      locations: _this.data.locations
     });
   },
 
   storeLocationRecord: function (_this, location, resetUI) {
     console.log("store location record");
-    db.collection("locations").add({
-      data: {
-        location: location
-      },
-      success: function (res) {
-        console.log(res);
-        _this.notify('primary', '位置添加成功');
-        if (resetUI) {
-          _this.resetLocationList(_this);
-        }
-      }
+    var locations = wx.getStorageSync(app.globalData.locationsKey) || [];
+    locations.push({
+      _id: 'loc_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8),
+      location: location
     });
+    wx.setStorageSync(app.globalData.locationsKey, locations);
+    _this.notify('primary', '位置添加成功');
+    if (resetUI) {
+      _this.resetLocationList(_this);
+    }
   },
 
   updateLocationRecord: function (_this, location, resetUI) {
     console.log("update location record");
-    db.collection("locations").where({
-      _openid: app.globalData.openid
-    }).update({
-      data: {
-        location: location
-      },
-      success: function (res) {
-        console.log(res);
-        if (resetUI) {
-          _this.resetLocationList(_this);
-        }
-      }
-    });
+    var locations = wx.getStorageSync(app.globalData.locationsKey) || [];
+    if (locations.length > 0) {
+      locations[0].location = location;
+      wx.setStorageSync(app.globalData.locationsKey, locations);
+    }
+    if (resetUI) {
+      _this.resetLocationList(_this);
+    }
   },
 
   deleteLocationRecord: function (_this, dataIndex, resetUI, instance) {
     console.log("delete location record");
-    var location = _this.data.locations[dataIndex];
-    db.collection("locations").doc(location._id).remove({
-      success: function (res) {
-        console.log(res);
-        _this.notify('primary', '位置删除成功');
-        if (resetUI) {
-          _this.resetLocationList(_this);
-        }
-      },
-      complete: function () {
-        instance.close();
-      }
-    });
+    var locations = wx.getStorageSync(app.globalData.locationsKey) || [];
+    if (dataIndex >= 0 && dataIndex < locations.length) {
+      locations.splice(dataIndex, 1);
+      wx.setStorageSync(app.globalData.locationsKey, locations);
+    }
+    _this.notify('primary', '位置删除成功');
+    if (resetUI) {
+      _this.resetLocationList(_this);
+    }
+    if (instance) {
+      instance.close();
+    }
   },
 })

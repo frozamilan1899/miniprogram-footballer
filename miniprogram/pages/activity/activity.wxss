@@ -38,6 +38,13 @@
   padding-top: 30rpx;
 }
 
+.empty-tip {
+  padding: 60rpx 30rpx;
+  text-align: center;
+  color: #8A8A8A;
+  font-size: 28rpx;
+}
+
 .van-swipe-cell__right {
   display: flex;
   align-items: center;
