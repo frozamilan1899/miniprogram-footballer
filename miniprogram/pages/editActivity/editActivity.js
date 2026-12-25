@@ -2,6 +2,7 @@ const app = getApp();
 var util = require('../../common-js/util.js');
 const db = app.globalData.db || {};
 const _ = db.command || {};
+var localActivities = require('../../common-js/localActivities.js');
 
 import Notify from '../../miniprogram_npm/@vant/weapp/notify/notify';
 import Dialog from '../../miniprogram_npm/@vant/weapp/dialog/dialog';
@@ -199,8 +200,8 @@ Page({
   },
 
   queryDataFromCache: function() {
-    // 从缓存中获取指定id的活动信息
-    var cachedActivities = wx.getStorageSync(app.globalData.previousActivitiesInfoKey);
+    // 优先从本地活动列表中获取指定id的活动信息
+    var cachedActivities = localActivities.getLocalActivities();
     var found = false;
     for (let i = 0; i < cachedActivities.length; i++) {
       let cachedActivity = cachedActivities[i];
@@ -409,20 +410,19 @@ Page({
     }
     this.data.activityInfo.updateTime = new Date().getTime();
     var that = this;
-    db.collection(that.data.dbName).add({
-      data: that.data.activityInfo,
-      success: function(res) {
-        that.deleteNoneElementsInArray(that);
-        that.setData({
-          activityInfo: that.data.activityInfo
-        });
-        that.resetSUMap(that);
-        that.resetAFLMap(that);
-        that.notify("success", "发布活动成功");
-        // 刷新list页面数据
-        that.refreshListPage();
-      }
+    var saved = localActivities.saveLocalActivity(this.data.activityInfo);
+    this.data.activityInfo = saved;
+    this.data.activityId = saved._id;
+    that.deleteNoneElementsInArray(that);
+    that.setData({
+      activityInfo: that.data.activityInfo,
+      activityId: that.data.activityId
     });
+    that.resetSUMap(that);
+    that.resetAFLMap(that);
+    that.notify("success", "发布活动成功（已保存到本地）");
+    // 刷新list页面数据
+    that.refreshListPage();
     this.delayToHomePage(this);
   },
 
@@ -434,6 +434,10 @@ Page({
   },
 
   updateActivityInfo: function(e) {
+    if (e) {
+      this.notify('warning', '报名/请假功能暂不可用');
+      return;
+    }
     if (this.data.publishNewActivity) {
       console.log('input SU or AFL data');
       return;
@@ -471,31 +475,22 @@ Page({
         }
       }
       var _this = this;
-      this.updateActivityInfoViaDB(this,
-        success => function(res) {
-          console.log('[update]: ', res);
-          _this.notify('success', successText + "成功");
-        },
-        complete => function() {
-          _this.deleteNoneElementsInArray(_this);
-          _this.setData({
-            activityInfo: _this.data.activityInfo
-          });
-          _this.resetSUMap(_this);
-          _this.resetAFLMap(_this);
-          if (e) {
-            _this.sendTemplateUpdateMsg(_this, "有人" + successText + "了");
-          } else {
-            _this.sendTemplateUpdateMsg(_this, "活动信息更新了");
-          }
-          // 刷新list页面数据
-          _this.refreshListPage();
-        }
-      );
-      // 如果不是点了键盘的完成，而是发布活动，则需要自动跳转页面
-      if (!e) {
-        this.delayToHomePage(this);
-      }
+      this.data.activityInfo.updateTime = new Date().getTime();
+      var saved = localActivities.saveLocalActivity(this.data.activityInfo);
+      this.data.activityInfo = saved;
+      this.data.activityId = saved._id;
+      _this.deleteNoneElementsInArray(_this);
+      _this.setData({
+        activityInfo: _this.data.activityInfo,
+        activityId: _this.data.activityId
+      });
+      _this.resetSUMap(_this);
+      _this.resetAFLMap(_this);
+      _this.notify('success', '活动已保存到本地');
+      // 刷新list页面数据
+      _this.refreshListPage();
+      // 发布活动后自动跳转回首页
+      this.delayToHomePage(this);
     } else {
       // 其他人只能更新报名或者请假数据
       // 如果报名和请假信息都为空

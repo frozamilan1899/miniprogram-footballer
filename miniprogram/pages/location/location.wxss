@@ -28,3 +28,44 @@ page {
   width: 48rpx;
   height: 48rpx;
 }
+
+.manual-btn-wrap {
+  margin-top: 20rpx;
+}
+
+.manual-form {
+  margin: 30rpx 30rpx 0;
+  padding: 24rpx;
+  background: #F8F8F8;
+  border-radius: 12rpx;
+}
+
+.manual-field {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 20rpx;
+}
+
+.manual-label {
+  margin-bottom: 10rpx;
+  font-size: 26rpx;
+  color: #333;
+}
+
+.manual-input {
+  height: 72rpx;
+  padding: 0 20rpx;
+  background: #fff;
+  border: 1rpx solid #EBEBEB;
+  border-radius: 8rpx;
+  font-size: 28rpx;
+}
+
+.manual-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.manual-actions van-button {
+  margin-left: 20rpx;
+}

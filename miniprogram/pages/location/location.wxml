@@ -3,6 +3,24 @@
     <van-notify id="van-notify" />
 
     <van-button type="primary" size="large" bind:click="chooseLocation"> 添加常用位置 </van-button>
+    <view class="manual-btn-wrap">
+      <van-button type="default" size="large" bind:click="toggleManualForm"> 手动填写场地 </van-button>
+    </view>
+
+    <view wx:if="{{showManualForm}}" class="manual-form">
+      <view class="manual-field">
+        <text class="manual-label">场地名称</text>
+        <input class="manual-input" placeholder="请输入场地名称" value="{{manualName}}" bindinput="onManualNameInput" />
+      </view>
+      <view class="manual-field">
+        <text class="manual-label">场地地址</text>
+        <input class="manual-input" placeholder="选填" value="{{manualAddress}}" bindinput="onManualAddressInput" />
+      </view>
+      <view class="manual-actions">
+        <van-button type="primary" size="small" bind:click="saveManualLocation">保存</van-button>
+        <van-button type="default" size="small" bind:click="cancelManualForm">取消</van-button>
+      </view>
+    </view>
 
     <van-cell-group wx:if="{{locations.length}}" title="近期使用过的位置">
       <van-swipe-cell right-width="{{65}}" wx:for="{{locations}}" wx:key="key" wx:for-item="item" data-index="{{index}}" async-close bind:click="toPreviousPage" bind:close="onCellClose">

@@ -1,6 +1,7 @@
 const app = getApp();
 const db = app.globalData.db || {};
 const _ = db.command || {};
+var localActivities = require('../../common-js/localActivities.js');
 
 import Notify from '../../miniprogram_npm/@vant/weapp/notify/notify';
 import Dialog from '../../miniprogram_npm/@vant/weapp/dialog/dialog';
@@ -37,9 +38,7 @@ Page({
 
   onShow: function() {
     console.log("activity->onShow");
-    if (!this.data.dataLoaded) {
-      this.onQuery(this);
-    }
+    this.onQuery(this);
   },
 
   onPullDownRefresh: function() {
@@ -72,12 +71,18 @@ Page({
   },
 
   onQuery: function(_this) {
-    // 云环境停用期间：活动列表暂不可用，仅显示空态（活动业务逻辑保留不动）
     _this.queryAvatarUrl(_this);
-    _this.data.activities = [];
+    var activities = localActivities.getLocalActivities();
+    var currentTime = new Date().getTime();
+    for (let i = 0; i < activities.length; i++) {
+      if (currentTime > activities[i].time) {
+        activities[i].expired = true;
+      }
+    }
+    _this.data.activities = activities;
     _this.data.dataLoaded = true;
     _this.setData({
-      activities: [],
+      activities: activities,
       dataLoaded: true
     });
     wx.stopPullDownRefresh();

@@ -1,5 +1,9 @@
 const app = getApp();
 const db = app.globalData.db || {};
+const defaultCoordinate = {
+  longitude: 108.95000,
+  latitude: 34.26667
+};
 
 import Notify from '../../miniprogram_npm/@vant/weapp/notify/notify';
 
@@ -8,12 +12,15 @@ Page({
   data: {
     locations:[],
     location: {
-      longitude: 108.95000,
-      latitude: 34.26667,
+      longitude: defaultCoordinate.longitude,
+      latitude: defaultCoordinate.latitude,
       name: '',
       address: ''
     },
-    previousPage: ''
+    previousPage: '',
+    showManualForm: false,
+    manualName: '',
+    manualAddress: ''
   },
 
   onLoad: function (options) {
@@ -27,6 +34,9 @@ Page({
     this.data.locations = [];
     this.data.location = {}
     this.data.previousPage = '';
+    this.data.showManualForm = false;
+    this.data.manualName = '';
+    this.data.manualAddress = '';
   },
 
   onPullDownRefresh: function () {
@@ -99,8 +109,52 @@ Page({
       },
       fail: function (res) {
         console.log(res);
+        that.notify('warning', '无法调起地图选点，可改用「手动填写场地」');
       }
     })
+  },
+
+  toggleManualForm: function () {
+    this.setData({
+      showManualForm: !this.data.showManualForm
+    });
+  },
+
+  onManualNameInput: function (e) {
+    this.data.manualName = e.detail.value;
+  },
+
+  onManualAddressInput: function (e) {
+    this.data.manualAddress = e.detail.value;
+  },
+
+  cancelManualForm: function () {
+    this.setData({
+      showManualForm: false,
+      manualName: '',
+      manualAddress: ''
+    });
+  },
+
+  saveManualLocation: function () {
+    var name = (this.data.manualName || '').trim();
+    var address = (this.data.manualAddress || '').trim();
+    if (!name) {
+      this.notify('warning', '请填写场地名称');
+      return;
+    }
+    var location = {
+      longitude: defaultCoordinate.longitude,
+      latitude: defaultCoordinate.latitude,
+      name: name,
+      address: address
+    };
+    this.storeLocationRecord(this, location, true);
+    this.setData({
+      showManualForm: false,
+      manualName: '',
+      manualAddress: ''
+    });
   },
 
   queryLocationRecord: function (_this) {

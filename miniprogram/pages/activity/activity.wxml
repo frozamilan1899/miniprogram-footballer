@@ -39,7 +39,7 @@
       </van-swipe-cell>
     </van-cell-group>
 
-    <view wx:if="{{!activities.length && dataLoaded}}" class="empty-tip">活动列表暂不可用（云环境已停用）</view>
+    <view wx:if="{{!activities.length && dataLoaded}}" class="empty-tip">暂无本地活动，点击「新活动」发布吧</view>
 
     <van-divider contentPosition="center">因为足球，所以美丽</van-divider>
   </view>
