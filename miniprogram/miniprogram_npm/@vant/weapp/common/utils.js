@@ -26,7 +26,15 @@ exports.nextTick = nextTick;
 var systemInfo = null;
 function getSystemInfoSync() {
     if (systemInfo == null) {
-        systemInfo = wx.getSystemInfoSync();
+        var appBase = wx.getAppBaseInfo ? wx.getAppBaseInfo() : {};
+        var windowInfo = wx.getWindowInfo ? wx.getWindowInfo() : {};
+        var deviceInfo = wx.getDeviceInfo ? wx.getDeviceInfo() : {};
+        systemInfo = Object.assign({}, appBase, windowInfo, deviceInfo, {
+            SDKVersion: appBase.SDKVersion || '',
+            statusBarHeight: windowInfo.statusBarHeight || 0,
+            windowHeight: windowInfo.windowHeight || 0,
+            windowWidth: windowInfo.windowWidth || 0
+        });
     }
     return systemInfo;
 }

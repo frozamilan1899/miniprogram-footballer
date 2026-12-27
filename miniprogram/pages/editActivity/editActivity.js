@@ -872,7 +872,7 @@ Page({
     const ctx = wx.createCanvasContext('shareBox', this);
     //绘制画布，并在回调中获取画布文件的临时路径
     var that = this;
-    var width = wx.getSystemInfoSync().windowWidth;
+    var width = (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()).windowWidth;
     ctx.draw(true, function() {
       wx.canvasToTempFilePath({
         x: 20,
@@ -893,7 +893,7 @@ Page({
   },
   //绘制图片封装
   drawImage: function(ctx, url, x, y, w, h) {
-    var scale = wx.getSystemInfoSync().windowWidth / 375;
+    var scale = (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()).windowWidth / 375;
     ctx.drawImage(url, x * scale, y * scale, w * scale, h * scale);
   },
 

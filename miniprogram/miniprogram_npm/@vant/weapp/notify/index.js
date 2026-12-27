@@ -32,7 +32,7 @@ component_1.VantComponent({
     show: false,
   },
   created: function () {
-    var statusBarHeight = wx.getSystemInfoSync().statusBarHeight;
+    var statusBarHeight = (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()).statusBarHeight;
     this.setData({ statusBarHeight: statusBarHeight });
   },
   methods: {

@@ -54,7 +54,7 @@ component_1.VantComponent({
     itemListData: [],
   },
   beforeCreate: function () {
-    var windowHeight = wx.getSystemInfoSync().windowHeight;
+    var windowHeight = (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()).windowHeight;
     this.windowHeight = windowHeight;
     ARRAY.push(this);
   },
