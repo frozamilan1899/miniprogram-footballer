@@ -7,6 +7,7 @@ cloud.init({
 
 const db = cloud.database()
 const activities = db.collection('activities')
+const config = require('./config.js')
 
 function fail(message) {
   return { ok: false, error: message }
@@ -66,6 +67,63 @@ async function getAction(event) {
   return ok(existing)
 }
 
+async function subscribeAction(event, openid) {
+  const id = String(event._id || '').trim()
+  if (!id) return fail('缺少活动 ID')
+  const existing = await getById(id)
+  if (!existing) return fail('活动不存在')
+  if (existing.time && existing.time <= Date.now()) return fail('活动已结束，不能订阅')
+  const subs = Array.isArray(existing.subscribedOpenIds) ? existing.subscribedOpenIds : []
+  if (subs.indexOf(openid) === -1) subs.push(openid)
+  await activities.doc(id).update({ data: { subscribedOpenIds: subs } })
+  return ok({ subscribedOpenIds: subs })
+}
+
+// 一次授权只下发一条通知；发送后清空已消费的订阅列表，失败不影响主业务
+async function sendNotifications(existing, kind, detail, excludeOpenid) {
+  const subs = Array.isArray(existing.subscribedOpenIds) ? existing.subscribedOpenIds : []
+  const targets = subs.filter(function (o) { return o && o !== excludeOpenid })
+  if (!targets.length) return
+
+  await activities.doc(existing._id).update({ data: { subscribedOpenIds: [] } })
+
+  const isCancel = kind === 'cancel'
+  const templateId = isCancel ? config.templates.cancel : config.templates.progress
+  const subject = String(existing.subject || '').slice(0, 17)
+  const position = String((existing.location && existing.location.name) || '待定场地').slice(0, 17)
+  const showTime = String(existing.showTime || '')
+  const page = isCancel
+    ? '/pages/activity/activity'
+    : '/pages/invite/invite?id=' + existing._id
+  const data = isCancel
+    ? {
+        thing1: { value: subject },
+        date2: { value: showTime },
+        thing3: { value: position }
+      }
+    : {
+        thing1: { value: subject },
+        date2: { value: showTime },
+        thing4: { value: String(detail || '').slice(0, 20) },
+        number8: { value: cleanMemberList(existing.signUpList).length },
+        thing5: { value: position }
+      }
+
+  for (const openid of targets) {
+    try {
+      await cloud.openapi.subscribeMessage.send({
+        touser: openid,
+        templateId: templateId,
+        page: page,
+        miniprogramState: config.miniprogramState,
+        data: data
+      })
+    } catch (err) {
+      console.warn('subscribeMessage.send failed:', openid, err && (err.errCode || err.message))
+    }
+  }
+}
+
 async function createAction(event, openid) {
   const subject = String(event.subject || '').trim().slice(0, 60)
   const time = cleanNumber(event.time, 0)
@@ -84,6 +142,7 @@ async function createAction(event, openid) {
     signUpList: cleanMemberList(event.signUpList),
     askForLeaveList: cleanMemberList(event.askForLeaveList),
     referredOpenIds: [openid],
+    subscribedOpenIds: [],
     updateTime: now
   }
   const res = await activities.add({ data: record })
@@ -126,6 +185,7 @@ async function removeAction(event, openid) {
   const existing = await getById(id)
   if (!existing) return fail('活动不存在')
   if (existing._openid !== openid) return fail('只有发布者可以删除活动')
+  await sendNotifications(existing, 'cancel', '', null)
   await activities.doc(id).remove()
   return ok({ _id: id })
 }
@@ -158,7 +218,9 @@ async function memberAction(event, openid, targetField) {
     updateTime: Date.now()
   }
   await activities.doc(id).update({ data: patch })
-  return ok(Object.assign({}, existing, patch))
+  const saved = Object.assign({}, existing, patch)
+  await sendNotifications(saved, 'progress', (targetField === 'signUpList' ? '报名' : '请假') + '：' + content, openid)
+  return ok(saved)
 }
 
 async function removeMemberAction(event, openid) {
@@ -250,6 +312,8 @@ exports.main = async (event, context) => {
         return await listAction()
       case 'get':
         return await getAction(event)
+      case 'subscribe':
+        return await subscribeAction(event, openid)
       case 'create':
         return await createAction(event, openid)
       case 'update':

@@ -6,6 +6,7 @@ var localActivities = require('../../common-js/localActivities.js');
 var cloudActivities = require('../../common-js/cloudActivities.js');
 var localSettings = require('../../common-js/localSettings.js');
 var sharePayload = require('../../common-js/sharePayload.js');
+var cloudConfig = require('../../common-js/cloudConfig.js');
 
 import Notify from '../../miniprogram_npm/@vant/weapp/notify/notify';
 import Dialog from '../../miniprogram_npm/@vant/weapp/dialog/dialog';
@@ -151,6 +152,29 @@ Page({
     this.data.showTimePickerFlag = false;
     this.data.showDurationPickerFlag = false;
     this.data.pendingLocationFromPicker = false;
+  },
+
+  onSubscribeNotice: function () {
+    var that = this;
+    if (!this.data.activityId || this.data.publishNewActivity || this.data.expired) return;
+    wx.requestSubscribeMessage({
+      tmplIds: [cloudConfig.subscribeTemplates.progress],
+      success: function (res) {
+        var tmplId = cloudConfig.subscribeTemplates.progress;
+        if (res && res[tmplId] === 'accept') {
+          cloudActivities.subscribe(that.data.activityId).then(function () {
+            that.notify('success', '已订阅下次报名进展');
+          }).catch(function (err) {
+            that.notify('warning', (err && err.message) || '订阅失败');
+          });
+        } else {
+          that.notify('warning', '未授权订阅，将收不到进展通知');
+        }
+      },
+      fail: function () {
+        that.notify('warning', '订阅消息请求失败');
+      }
+    });
   },
 
   onShareAppMessage: function(option) {

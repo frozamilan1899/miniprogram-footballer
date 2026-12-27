@@ -13,6 +13,11 @@
       <van-picker show-toolbar="true" columns="{{durationColumns}}" default-index="{{3}}" bind:cancel="onDurationPickerCancel" bind:confirm="onDurationPickerConfirm" />
     </van-popup>
 
+    <view wx:if="{{!expired && !publishNewActivity}}" class="notice-bar" bindtap="onSubscribeNotice">
+      <text class="notice-bar__text">订阅报名进展通知</text>
+      <text class="notice-bar__arrow">订阅 ›</text>
+    </view>
+
     <view class="form-card">
       <view class="form-card__title">基本信息</view>
 

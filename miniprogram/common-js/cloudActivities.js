@@ -38,6 +38,10 @@ function myFootprint() {
   return call('myFootprint');
 }
 
+function subscribe(id) {
+  return call('subscribe', { _id: id });
+}
+
 // 从云端拉取全量活动并刷新本地缓存
 function syncToCache() {
   return list().then(function (activities) {
@@ -161,6 +165,7 @@ module.exports = {
   list: list,
   get: get,
   myFootprint: myFootprint,
+  subscribe: subscribe,
   syncToCache: syncToCache,
   create: create,
   update: update,

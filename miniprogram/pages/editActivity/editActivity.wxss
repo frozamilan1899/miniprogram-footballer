@@ -8,6 +8,30 @@
   overflow-x: hidden;
 }
 
+.notice-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 76rpx;
+  margin: var(--space-md) var(--space-md) 0;
+  padding: 0 var(--space-md);
+  background: #E8F8EE;
+  border-radius: var(--radius-sm);
+  box-sizing: border-box;
+}
+
+.notice-bar__text {
+  font-size: 28rpx;
+  line-height: 40rpx;
+  color: #191919;
+}
+
+.notice-bar__arrow {
+  font-size: 24rpx;
+  line-height: 34rpx;
+  color: #07C160;
+}
+
 .form-card {
   margin: var(--space-md) var(--space-md) 0;
   background: #FFFFFF;
