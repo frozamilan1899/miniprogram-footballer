@@ -180,9 +180,10 @@ async function removeMemberAction(event, openid) {
 exports.main = async (event, context) => {
   const wxContext = cloud.getWXContext()
   const openid = wxContext.OPENID
-  if (!openid) return fail('无法获取用户身份')
-
   const action = String(event.action || '')
+  // 活动列表公开可读；所有写操作必须有微信身份
+  if (action !== 'list' && !openid) return fail('无法获取用户身份')
+
   try {
     switch (action) {
       case 'list':
