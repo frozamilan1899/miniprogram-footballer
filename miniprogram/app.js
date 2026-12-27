@@ -75,7 +75,8 @@ App({
     defaultAvatarUrl: defaultAvatarUrl,
     avatarUrl: defaultAvatarUrl,
     cloudEnvId: cloudConfig.envId,
-    cloudReady: false
+    cloudReady: false,
+    cloudOpenId: ''
   },
 
   onLaunch: function (options) {
@@ -90,6 +91,7 @@ App({
           traceUser: true
         });
         this.globalData.cloudReady = true;
+        this.fetchCloudOpenId();
       }
     } catch (err) {
       console.error('cloud init failed:', err);
@@ -102,6 +104,23 @@ App({
     if (this.CallbackFn) {
       this.CallbackFn(this.globalData.openid);
     }
+  },
+
+  fetchCloudOpenId: function () {
+    var that = this;
+    wx.cloud.callFunction({
+      name: 'login',
+      success: function (res) {
+        var openid = res && res.result && res.result.openid;
+        if (openid) {
+          that.globalData.cloudOpenId = openid;
+          console.log('cloud openid ready');
+        }
+      },
+      fail: function (err) {
+        console.warn('login cloud function not deployed yet:', err && err.errMsg);
+      }
+    });
   },
 
   onShow: function (options) {
