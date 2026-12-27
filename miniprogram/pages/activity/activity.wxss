@@ -60,15 +60,6 @@
   white-space: nowrap;
 }
 
-.top-bar__sub {
-  font-size: 24rpx;
-  line-height: 34rpx;
-  color: #888888;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .top-bar__action {
   width: 154rpx;
   height: 66rpx;

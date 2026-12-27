@@ -1,85 +1,14 @@
 const app = getApp();
 const localSettings = require('../../common-js/localSettings.js');
 const cloudActivities = require('../../common-js/cloudActivities.js');
+const cloudUserSettings = require('../../common-js/cloudUserSettings.js');
 
 Page({
-  data: {
-    stats: {
-      published: 0,
-      signUps: 0,
-      leaves: 0,
-      expired: 0
-    }
-  },
-
-  onShow: function () {
-    var that = this;
-    cloudActivities.syncToCache().then(function () {
-      that.refreshStats();
-    }).catch(function () {
-      that.refreshStats();
-    });
-  },
-
-  refreshStats: function () {
-    this.setData({
-      stats: localSettings.getActivityStats()
-    });
-  },
-
-  syncAppGlobal: function (resetIdentity) {
+  syncAppGlobal: function () {
     if (!app || !app.globalData) return;
-    if (resetIdentity) {
-      const openid = 'local_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
-      wx.setStorageSync('footballer_local_openid', openid);
-      app.globalData.openid = openid;
-    } else {
-      const openid = wx.getStorageSync('footballer_local_openid');
-      if (openid) app.globalData.openid = openid;
-    }
+    const openid = wx.getStorageSync('footballer_local_openid');
+    if (openid) app.globalData.openid = openid;
     app.globalData.avatarUrl = wx.getStorageSync('footballer_avatar_url') || app.globalData.defaultAvatarUrl;
-  },
-
-  clearExpired: function () {
-    const expired = this.data.stats.expired;
-    if (expired === 0) {
-      wx.showToast({ title: '没有已结束的活动', icon: 'none' });
-      return;
-    }
-    const that = this;
-    wx.showModal({
-      title: '清理已结束活动',
-      content: '将删除 ' + expired + ' 场已结束活动，未结束的活动不受影响，确认清理？',
-      confirmColor: '#07C160',
-      success: function (res) {
-        if (!res.confirm) return;
-        if (cloudActivities.isCloudReady()) {
-          const now = Date.now();
-          const ids = cloudActivities.readCache()
-            .filter(function (a) { return a.time && a.time < now; })
-            .map(function (a) { return a._id; });
-          let chain = Promise.resolve(0);
-          ids.forEach(function (id) {
-            chain = chain.then(function (count) {
-              return cloudActivities.remove(id).then(function () { return count + 1; })
-                .catch(function () { return count; });
-            });
-          });
-          chain.then(function (removed) {
-            return cloudActivities.syncToCache().then(function () { return removed; });
-          }).then(function (removed) {
-            that.refreshStats();
-            wx.showToast({ title: '已清理 ' + removed + ' 场', icon: 'success' });
-          }).catch(function () {
-            wx.showToast({ title: '清理失败，请重试', icon: 'none' });
-          });
-        } else {
-          const removed = localSettings.clearExpiredActivities();
-          that.refreshStats();
-          wx.showToast({ title: '已清理 ' + removed + ' 场', icon: 'success' });
-        }
-      }
-    });
   },
 
   exportBackup: function () {
@@ -147,18 +76,37 @@ Page({
             }
             wx.showModal({
               title: '导入数据恢复',
-              content: '导入会覆盖当前本地数据，确认恢复？',
+              content: '导入会覆盖当前本地数据与云端个人设置，确认恢复？',
               confirmColor: '#FA5151',
               confirmText: '确认导入',
               success: function (confirmRes) {
                 if (!confirmRes.confirm) return;
                 const ok = localSettings.applyBackupData(parsed);
-                if (ok) {
-                  that.syncAppGlobal();
-                  that.refreshStats();
-                  wx.showToast({ title: '数据已恢复', icon: 'success' });
-                } else {
+                if (!ok) {
                   wx.showToast({ title: '导入失败', icon: 'none' });
+                  return;
+                }
+                // 同步配置上云，避免进入「我的」页时被云端旧设置覆盖
+                const finish = function () {
+                  that.syncAppGlobal();
+                  wx.showToast({ title: '数据已恢复', icon: 'success' });
+                };
+                if (cloudActivities.isCloudReady()) {
+                  wx.showLoading({ title: '恢复中...' });
+                  cloudUserSettings.saveSettings({
+                    nameNote: wx.getStorageSync('footballer_name_note') || '',
+                    locations: wx.getStorageSync('footballer_locations') || [],
+                    preferences: localSettings.getPreferences()
+                  }).then(function () {
+                    wx.hideLoading();
+                    finish();
+                  }).catch(function (err) {
+                    wx.hideLoading();
+                    console.warn('sync restored settings to cloud failed:', err);
+                    finish();
+                  });
+                } else {
+                  finish();
                 }
               }
             });
@@ -169,23 +117,6 @@ Page({
         });
       },
       fail: function () {}
-    });
-  },
-
-  clearAllData: function () {
-    const that = this;
-    wx.showModal({
-      title: '清空全部本地数据',
-      content: '将删除所有活动、头像、备注、常用位置与偏好设置，且无法恢复，确认清空？',
-      confirmColor: '#FA5151',
-      confirmText: '确认清空',
-      success: function (res) {
-        if (!res.confirm) return;
-        localSettings.clearAllLocalData();
-        that.syncAppGlobal(true);
-        that.refreshStats();
-        wx.showToast({ title: '已清空本地数据', icon: 'success' });
-      }
     });
   }
 });

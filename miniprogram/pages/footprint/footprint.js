@@ -1,4 +1,5 @@
 const cloudActivities = require('../../common-js/cloudActivities.js');
+const localSettings = require('../../common-js/localSettings.js');
 
 Page({
   data: {
@@ -9,11 +10,29 @@ Page({
       venueCount: 0,
       hosted: 0
     },
-    records: []
+    activityStats: {
+      published: 0,
+      signUps: 0,
+      leaves: 0,
+      expired: 0
+    },
+    records: [],
+    showPoster: false,
+    posterPath: ''
   },
 
   onShow: function () {
     this.loadFootprint();
+    this.refreshActivityStats();
+  },
+
+  refreshActivityStats: function () {
+    var that = this;
+    cloudActivities.syncToCache().then(function () {
+      that.setData({ activityStats: localSettings.getActivityStats() });
+    }).catch(function () {
+      that.setData({ activityStats: localSettings.getActivityStats() });
+    });
   },
 
   onPullDownRefresh: function () {
@@ -46,7 +65,7 @@ Page({
     });
   },
 
-  generatePoster: function () {
+  previewPoster: function () {
     var that = this;
     var stats = this.data.stats;
     var year = new Date().getFullYear();
@@ -90,33 +109,12 @@ Page({
       ctx.font = '24px sans-serif';
       ctx.fillText(stats.yearJoined + ' 场今年球局 · ' + stats.venueCount + ' 个球场', 48, 420);
 
-      // 装饰线
-      ctx.fillStyle = '#B0B0B0';
-      ctx.font = '22px sans-serif';
-      ctx.fillText('—— 因为足球，所以美丽 ——', 150, 620);
-
       wx.canvasToTempFilePath({
         canvas: canvas,
         success: function (fileRes) {
-          wx.saveImageToPhotosAlbum({
-            filePath: fileRes.tempFilePath,
-            success: function () {
-              wx.showToast({ title: '海报已保存到相册', icon: 'success' });
-            },
-            fail: function (err) {
-              if (err && err.errMsg && err.errMsg.indexOf('auth deny') !== -1) {
-                wx.showModal({
-                  title: '需要相册权限',
-                  content: '请在系统设置中允许保存到相册后重试',
-                  confirmText: '去设置',
-                  success: function (r) {
-                    if (r.confirm) wx.openSetting();
-                  }
-                });
-              } else {
-                wx.showToast({ title: '保存失败', icon: 'none' });
-              }
-            }
+          that.setData({
+            posterPath: fileRes.tempFilePath,
+            showPoster: true
           });
         },
         fail: function () {
@@ -124,5 +122,36 @@ Page({
         }
       });
     });
-  }
+  },
+
+  savePoster: function () {
+    var posterPath = this.data.posterPath;
+    if (!posterPath) return;
+    wx.saveImageToPhotosAlbum({
+      filePath: posterPath,
+      success: function () {
+        wx.showToast({ title: '海报已保存到相册', icon: 'success' });
+      },
+      fail: function (err) {
+        if (err && err.errMsg && err.errMsg.indexOf('auth deny') !== -1) {
+          wx.showModal({
+            title: '需要相册权限',
+            content: '请在系统设置中允许保存到相册后重试',
+            confirmText: '去设置',
+            success: function (r) {
+              if (r.confirm) wx.openSetting();
+            }
+          });
+        } else {
+          wx.showToast({ title: '保存失败', icon: 'none' });
+        }
+      }
+    });
+  },
+
+  closePoster: function () {
+    this.setData({ showPoster: false });
+  },
+
+  noop: function () {}
 });

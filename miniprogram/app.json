@@ -9,6 +9,7 @@
     "pages/invite/invite",
     "pages/preferences/preferences",
     "pages/dataManage/dataManage",
+    "pages/clearExpired/clearExpired",
     "pages/footprint/footprint"
   ],
   "window": {

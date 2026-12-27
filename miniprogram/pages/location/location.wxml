@@ -44,7 +44,6 @@
       <view class="empty-state__desc">添加常用场地，发布活动时一键选用</view>
     </view>
 
-    <van-divider contentPosition="center">天高任鸟飞，海阔凭鱼跃</van-divider>
   </view>
 
   <view class="bottom-bar">

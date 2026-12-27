@@ -122,18 +122,20 @@ page {
 
 .manual-actions {
   display: flex;
-  justify-content: flex-end;
-  margin-top: 8rpx;
+  margin-top: var(--space-xs);
 }
 
 .manual-btn {
-  height: 64rpx;
-  padding: 0 32rpx;
-  margin-left: var(--space-sm);
+  flex: 1;
+  height: 88rpx;
+  padding: 0;
+  margin: 0;
   border: none;
   border-radius: var(--radius-sm);
-  font-size: 28rpx;
-  line-height: 64rpx;
+  font-size: 32rpx;
+  line-height: 88rpx;
+  text-align: center;
+  box-sizing: border-box;
 }
 
 .manual-btn::after {
@@ -146,7 +148,9 @@ page {
 }
 
 .manual-btn--default {
-  background: #F0F0F0;
+  margin-left: var(--space-md);
+  background: #FFFFFF;
+  border: 1rpx solid #E5E5E5;
   color: #888888;
 }
 

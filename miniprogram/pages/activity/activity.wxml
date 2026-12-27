@@ -9,8 +9,7 @@
           <image class="top-bar__avatar" src="{{avatarUrl}}"></image>
         </button>
         <view class="top-bar__info">
-          <view class="top-bar__name">{{nameNote || '点击头像更换'}}</view>
-          <view class="top-bar__sub" wx:if="{{nameNote}}">点击头像更换</view>
+          <view class="top-bar__name">{{nameNote}}</view>
         </view>
         <van-button custom-class="top-bar__action" type="primary" size="small" bind:click="toEditPage">+ 新活动</van-button>
       </view>

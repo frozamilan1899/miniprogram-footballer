@@ -67,7 +67,19 @@ function saveField(field, value) {
   })
 }
 
+// 一次性把本地配置整体写回云端（用于备份恢复）
+function saveSettings(payload) {
+  return call('save', payload || {});
+}
+
+// 清空云端个人设置（与「清空全部本地数据」配套，避免再次同步时把旧备注拉回）
+function clearCloud() {
+  return call('clear');
+}
+
 module.exports = {
   syncFromCloud: syncFromCloud,
-  saveField: saveField
+  saveField: saveField,
+  saveSettings: saveSettings,
+  clearCloud: clearCloud
 };

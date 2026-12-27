@@ -6,7 +6,6 @@
       </button>
       <view class="profile-info">
         <view class="profile-name">{{nameNote}}</view>
-        <view class="profile-hint">点击头像可更换</view>
       </view>
       <button class="change-btn" open-type="chooseAvatar" bind:chooseavatar="onChooseAvatar">更换 ›</button>
     </view>
@@ -21,19 +20,10 @@
         <text class="menu-item__arrow">›</text>
       </navigator>
       <view class="menu-divider"></view>
-      <view class="menu-divider"></view>
       <navigator class="menu-item" url="../location/location?from=mine">
         <view class="menu-item__body">
           <view class="menu-item__title">常用位置</view>
           <view class="menu-item__desc">添加常用场地，方便位置选取</view>
-        </view>
-        <text class="menu-item__arrow">›</text>
-      </navigator>
-      <view class="menu-divider"></view>
-      <navigator class="menu-item" url="../footprint/footprint">
-        <view class="menu-item__body">
-          <view class="menu-item__title">我的足迹</view>
-          <view class="menu-item__desc">记录每一次参赛与去过的球场</view>
         </view>
         <text class="menu-item__arrow">›</text>
       </navigator>
@@ -57,37 +47,13 @@
     </view>
 
     <view class="group-title">数据</view>
-    <view class="stats-card">
-      <view class="stats-row">
-        <view class="stats-col">
-          <view class="stats-num">{{stats.published}}</view>
-          <view class="stats-label">发布活动</view>
-        </view>
-        <view class="stats-vline"></view>
-        <view class="stats-col">
-          <view class="stats-num">{{stats.signUps}}</view>
-          <view class="stats-label">参与报名</view>
-        </view>
-        <view class="stats-vline"></view>
-        <view class="stats-col">
-          <view class="stats-num">{{stats.leaves}}</view>
-          <view class="stats-label">请假次数</view>
-        </view>
-      </view>
-    </view>
     <view class="menu-card">
-      <navigator class="menu-item menu-item--compact" url="../dataManage/dataManage">
+      <navigator class="menu-item" url="../footprint/footprint">
         <view class="menu-item__body">
-          <view class="menu-item__title">清理已结束活动</view>
+          <view class="menu-item__title">我的足迹</view>
+          <view class="menu-item__desc">参赛记录、统计与数据管理</view>
         </view>
-        <text class="menu-item__value">{{stats.expired}} 场 ›</text>
-      </navigator>
-      <view class="menu-divider"></view>
-      <navigator class="menu-item menu-item--compact" url="../dataManage/dataManage">
-        <view class="menu-item__body">
-          <view class="menu-item__title">备份与恢复</view>
-        </view>
-        <text class="menu-item__value menu-item__value--green">导出 / 导入 ›</text>
+        <text class="menu-item__arrow">›</text>
       </navigator>
     </view>
 
@@ -108,6 +74,5 @@
       </view>
     </view>
 
-    <van-divider contentPosition="center">因为足球，所以美丽</van-divider>
   </view>
 </view>

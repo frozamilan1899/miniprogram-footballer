@@ -11,13 +11,7 @@ Page({
     avatarUrl: '',
     nameNote: '',
     durationText: '120 分钟',
-    expectedCountText: '未设置',
-    stats: {
-      published: 0,
-      signUps: 0,
-      leaves: 0,
-      expired: 0
-    }
+    expectedCountText: '未设置'
   },
 
   onLoad: function (options) {
@@ -41,8 +35,7 @@ Page({
     const prefs = localSettings.getPreferences();
     this.setData({
       durationText: prefs.defaultDuration + ' 分钟',
-      expectedCountText: prefs.defaultExpectedCount > 0 ? String(prefs.defaultExpectedCount) + ' 人' : '未设置',
-      stats: localSettings.getActivityStats()
+      expectedCountText: prefs.defaultExpectedCount > 0 ? String(prefs.defaultExpectedCount) + ' 人' : '未设置'
     });
   },
 

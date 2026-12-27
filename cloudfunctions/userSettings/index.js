@@ -71,6 +71,15 @@ exports.main = async function (event) {
       return ok(patch)
     }
 
+    if (action === 'clear') {
+      const res = await settings.where({ _openid: openid }).get()
+      const list = (res.data || [])
+      for (const doc of list) {
+        await settings.doc(doc._id).remove()
+      }
+      return ok({ cleared: list.length })
+    }
+
     return fail('未知操作：' + action)
   } catch (err) {
     console.error('userSettings error:', action, err)

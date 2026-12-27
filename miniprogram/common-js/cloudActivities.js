@@ -152,6 +152,12 @@ function importLocalActivities() {
   });
 }
 
+function clearMine() {
+  return call('clearMine').then(function (res) {
+    return syncToCache().then(function () { return res; });
+  });
+}
+
 function isCloudReady() {
   const app = getApp();
   return !!(app && app.globalData && app.globalData.cloudReady);
@@ -173,6 +179,7 @@ module.exports = {
   signUp: signUp,
   askForLeave: askForLeave,
   removeMember: removeMember,
+  clearMine: clearMine,
   importLocalActivities: importLocalActivities,
   isCloudReady: isCloudReady
 };
