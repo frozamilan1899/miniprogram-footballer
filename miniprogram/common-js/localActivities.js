@@ -51,8 +51,18 @@ function saveLocalActivity(activity) {
   return record;
 }
 
+function deleteLocalActivity(id) {
+  const activities = getLocalActivities();
+  const remaining = activities.filter(function (item) {
+    return item._id !== id;
+  });
+  wx.setStorageSync(STORAGE_KEY, remaining);
+  return remaining.length < activities.length;
+}
+
 module.exports = {
   STORAGE_KEY: STORAGE_KEY,
   getLocalActivities: getLocalActivities,
-  saveLocalActivity: saveLocalActivity
+  saveLocalActivity: saveLocalActivity,
+  deleteLocalActivity: deleteLocalActivity
 };

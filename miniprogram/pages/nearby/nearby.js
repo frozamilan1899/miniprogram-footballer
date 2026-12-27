@@ -3,6 +3,7 @@ const db = app.globalData.db || {};
 const _ = db.command || {};
 
 var util = require('../../common-js/util.js');
+var localActivities = require('../../common-js/localActivities.js');
 
 Page({
 
@@ -69,9 +70,7 @@ Page({
   },
 
   onShow: function() {
-    if (!this.data.dataLoaded) {
-      this.queryAllActivities(this);
-    }
+    this.queryAllActivities(this);
   },
 
   onUnload: function() {
@@ -86,39 +85,22 @@ Page({
   },
 
   queryAllActivities: function(_this) {
-    wx.showLoading({
-      title: '加载中...',
-    });
-    // 如果没有指定limit，则默认且最多取20条记录
+    // 筛选我的本地活动中的未来活动
     var currentTime = (new Date()).getTime();
-    db.collection(_this.data.dbName).where({
-      time: _.gte(currentTime)
-    }).orderBy('time', 'asc').get({
-      success: res => {
-        console.log(res.data);
-        _this.data.allActivities = res.data;
-        _this.createMiddleData(_this);
-        _this.filterActivities(_this);
-        _this.checkCanIOpenDisplayActivities(_this);
-        _this.setData({
-          displayActivities: _this.data.displayActivities
-        });
-        _this.data.dataLoaded = true;
-      },
-      fail: err => {
-        console.error(err);
-      },
-      complete: res => {
-        wx.hideLoading();
-        wx.stopPullDownRefresh();
-      }
+    var allActivities = localActivities.getLocalActivities().filter(function (activity) {
+      return activity.time && activity.time >= currentTime;
+    }).sort(function (a, b) {
+      return a.time - b.time;
     });
-
-    // 10秒钟后没有数据返回，关闭loading
-    setTimeout(function () {
-      wx.hideLoading();
-      wx.stopPullDownRefresh();
-    }, 10000);
+    _this.data.allActivities = allActivities;
+    _this.createMiddleData(_this);
+    _this.filterActivities(_this);
+    _this.checkCanIOpenDisplayActivities(_this);
+    _this.setData({
+      displayActivities: _this.data.displayActivities,
+      dataLoaded: true
+    });
+    wx.stopPullDownRefresh();
   },
 
   createMiddleData: function(_this) {
@@ -279,6 +261,15 @@ Page({
       },
       fail: function(res) {
         console.log(res);
+        // 定位失败时回退到常用位置，而非静默使用默认坐标
+        var locations = wx.getStorageSync(app.globalData.locationsKey) || [];
+        if (locations.length > 0 && locations[0].location) {
+          _this.data.currentCoordinate.longitude = locations[0].location.longitude;
+          _this.data.currentCoordinate.latitude = locations[0].location.latitude;
+          util.showToast('定位失败，已按常用位置估算距离');
+        } else {
+          util.showToast('定位失败且无常用位置，距离仅供参考');
+        }
       },
       complete: function(res) {
         _this.queryAllActivities(_this);

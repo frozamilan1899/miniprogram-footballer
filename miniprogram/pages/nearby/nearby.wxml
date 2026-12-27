@@ -5,7 +5,7 @@
       <van-dropdown-item value="{{ defaulValue2 }}" options="{{ option2 }}" bind:change="intervalTimeChanged" />
     </van-dropdown-menu>
 
-    <van-cell-group wx:if="{{displayActivities.length}}" title="筛选出的近期所有活动">
+    <van-cell-group wx:if="{{displayActivities.length}}" title="筛选出的本地活动">
       <van-cell center is-link="{{item.canOpen}}" border clickable title="活动主题：{{item.subject}}" use-label-slot="{{true}}" url="{{item.navigatePage}}" wx:for="{{displayActivities}}" wx:key="key" wx:for-item="item" data-index="{{index}}">
         <view slot="label">
           <view>活动时间：{{item.showTime}}</view>
@@ -16,6 +16,8 @@
         </view>
       </van-cell>
     </van-cell-group>
+
+    <view wx:if="{{!displayActivities.length && dataLoaded}}" class="empty-tip" style="padding: 60rpx 30rpx; text-align: center; color: #8A8A8A; font-size: 28rpx;">暂无符合条件的本地活动，可在「活动」页发布后按距离和时间筛选</view>
 
     <van-divider contentPosition="center">同城聚英豪，绿茵显英姿</van-divider>
   </view>

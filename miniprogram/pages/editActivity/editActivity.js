@@ -28,14 +28,14 @@ Page({
       referredOpenIds: []
     },
     signUpMap: {
-      openid: "",
       content: ""
     },
     askForLeaveMap: {
-      openid: "",
       content: ""
     },
     publishNewActivity: true,
+    submitButtonText: '发布活动',
+    pendingLocationFromPicker: false,
     publisher: true,
     subjectDisabled: false,
     timeDisabled: false,
@@ -99,9 +99,10 @@ Page({
       this.getCurrentLocation();
     }
 
-    // 设置转发活动按钮是否可以操作
+    // 设置按钮文案与转发活动按钮是否可以操作
     this.setData({
-      publishNewActivity: this.data.publishNewActivity
+      publishNewActivity: this.data.publishNewActivity,
+      submitButtonText: this.data.publishNewActivity ? '发布活动' : '保存修改'
     });
 
     // 这是胶囊按键里的“转发”按钮是否可以显示
@@ -130,11 +131,16 @@ Page({
 
   onShow: function(options) {
     console.log(options);
-    var pages = getCurrentPages();
-    var currPage = pages[pages.length - 1];
-    var location = currPage.data.location;
-    if (location) {
-      this.setLocation(this, location);
+    // 仅从常用位置页选中回传时应用 data.location，避免其他页面返回时覆盖已保存场地
+    if (this.data.pendingLocationFromPicker) {
+      var location = this.data.location;
+      if (location) {
+        this.setLocation(this, location);
+      }
+      this.data.pendingLocationFromPicker = false;
+      this.setData({
+        location: null
+      });
     }
   },
 
@@ -146,6 +152,7 @@ Page({
     this.data.showTimePickerFlag = false;
     this.data.showDurationPickerFlag = false;
     this.data.hideAuthMsgBtnFlag = true;
+    this.data.pendingLocationFromPicker = false;
   },
 
   onShareAppMessage: function(option) {
@@ -246,19 +253,16 @@ Page({
   },
 
   checkTagListForClose: function(_this) {
-    // 检查报名列表的身份，将close重新设置
+    // 本地参与名单/请假名单均可在本机删除
     for (let i = 0; i < _this.data.activityInfo.signUpList.length; i++) {
-      let signUpMap = _this.data.activityInfo.signUpList[i];
-      if (signUpMap != null) {
-        _this.data.activityInfo.signUpList[i].close = (signUpMap.openid == app.globalData.openid);
+      if (_this.data.activityInfo.signUpList[i] != null) {
+        _this.data.activityInfo.signUpList[i].close = true;
       }
     }
-    // 检查请假列表的身份，将close重新设置
     for (let i = 0; i < _this.data.activityInfo.askForLeaveList.length; i++) {
-      let askForLeaveMap = _this.data.activityInfo.askForLeaveList[i];
-      if (askForLeaveMap != null) {
-        _this.data.activityInfo.askForLeaveList[i].close = (askForLeaveMap.openid == app.globalData.openid);
-      } 
+      if (_this.data.activityInfo.askForLeaveList[i] != null) {
+        _this.data.activityInfo.askForLeaveList[i].close = true;
+      }
     }
   },
 
@@ -302,41 +306,22 @@ Page({
 
   setSUInput: function(event) {
     var inputStr = event.detail;
-    if (inputStr && inputStr.length > 0) {
-      this.data.signUpMap = {
-        openid: app.globalData.openid,
-        content: util.trim(inputStr),
-        close: true
-      };
-    } else {
-      this.data.signUpMap = {
-        openid: app.globalData.openid,
-        content: '',
-        close: true
-      };
-    }
+    this.data.signUpMap = {
+      content: (inputStr && inputStr.length > 0) ? util.trim(inputStr) : '',
+      close: true
+    };
   },
 
   setAFLInput: function(event) {
     var inputStr = event.detail;
-    if (inputStr && inputStr.length > 0) {
-      this.data.askForLeaveMap = {
-        openid: app.globalData.openid,
-        content: util.trim(inputStr),
-        close: true
-      };
-    } else {
-      this.data.askForLeaveMap = {
-        openid: app.globalData.openid,
-        content: '',
-        close: true
-      };
-    }
+    this.data.askForLeaveMap = {
+      content: (inputStr && inputStr.length > 0) ? util.trim(inputStr) : '',
+      close: true
+    };
   },
 
   resetSUMap: function (_this) {
     _this.data.signUpMap = {
-      openid: '',
       content: ''
     };
     _this.setData({
@@ -346,7 +331,6 @@ Page({
 
   resetAFLMap: function (_this) {
     _this.data.askForLeaveMap = {
-      openid: '',
       content: ''
     };
     _this.setData({
@@ -427,146 +411,86 @@ Page({
   },
 
   delayToHomePage: function(_this) {
-    // 延迟跳转回首页
-    setTimeout(function () {
-      _this.toListPage();
-    }, 2000);
+    // 本地保存即时完成，直接返回活动页
+    _this.toListPage();
   },
 
   updateActivityInfo: function(e) {
-    if (e) {
-      this.notify('warning', '报名/请假功能暂不可用');
+    // 带事件参数的入口来自报名/请假输入框与名称备注快捷填入
+    var tagId = e && e.target ? e.target.id : (e && e.currentTarget ? e.currentTarget.id : '');
+    if ('signUp' === tagId || 'askForLeave' === tagId) {
+      this.addLocalName(tagId);
       return;
     }
     if (this.data.publishNewActivity) {
       console.log('input SU or AFL data');
       return;
     }
-    // 更新活动信息
-    console.log("update activity info");
-    // 判断报名信息的合法性
-    if (this.checkSignUpList()) {
+    if (!this.data.publisher) {
+      this.notify('warning', '仅可编辑本地活动');
       return;
     }
-    // 判断请假信息的合法性
-    if (this.checkAskForLeaveList()) {
-      return;
-    }
-    // 添加这场活动关联的openid
+    // 更新活动基本信息并保存到本地
     if (-1 == this.data.activityInfo.referredOpenIds.indexOf(app.globalData.openid)) {
       this.data.activityInfo.referredOpenIds.push(app.globalData.openid);
     }
-    var successText = '发布活动';
-    if (e) {
-      var tagId = e.target.id;
-      if ("signUp" == tagId) { successText = '报名'; }
-      if ("askForLeave" == tagId) { successText = '请假'; }
+    var _this = this;
+    this.data.activityInfo.updateTime = new Date().getTime();
+    var saved = localActivities.saveLocalActivity(this.data.activityInfo);
+    this.data.activityInfo = saved;
+    this.data.activityId = saved._id;
+    _this.deleteNoneElementsInArray(_this);
+    _this.setData({
+      activityInfo: _this.data.activityInfo,
+      activityId: _this.data.activityId
+    });
+    _this.resetSUMap(_this);
+    _this.resetAFLMap(_this);
+    _this.notify('success', '活动已保存到本地');
+    // 刷新list页面数据
+    _this.refreshListPage();
+    this.delayToHomePage(this);
+  },
+
+  // 本地参与名单/请假名单：按姓名去重，写入本地活动
+  addLocalName: function(tagId) {
+    var isSignUp = ('signUp' === tagId);
+    var map = isSignUp ? this.data.signUpMap : this.data.askForLeaveMap;
+    var name = (map && map.content || '').trim();
+    if (!name) {
+      return;
     }
-    // 执行更新操作
-    if (this.data.publisher) {
-      // 自己可以更新全部活动数据
-      if (e) {
-        var tagId = e.target.id;
-        if ("signUp" == tagId && '' === this.data.signUpMap.content) { 
-          return;
-        }
-        if ("askForLeave" == tagId && '' === this.data.askForLeaveMap.content) {
-          return;
-        }
-      }
-      var _this = this;
-      this.data.activityInfo.updateTime = new Date().getTime();
-      var saved = localActivities.saveLocalActivity(this.data.activityInfo);
-      this.data.activityInfo = saved;
-      this.data.activityId = saved._id;
-      _this.deleteNoneElementsInArray(_this);
-      _this.setData({
-        activityInfo: _this.data.activityInfo,
-        activityId: _this.data.activityId
-      });
-      _this.resetSUMap(_this);
-      _this.resetAFLMap(_this);
-      _this.notify('success', '活动已保存到本地');
-      // 刷新list页面数据
-      _this.refreshListPage();
-      // 发布活动后自动跳转回首页
-      this.delayToHomePage(this);
-    } else {
-      // 其他人只能更新报名或者请假数据
-      // 如果报名和请假信息都为空
-      if ('' === this.data.signUpMap.content && '' === this.data.askForLeaveMap.content) {
-        this.notify('danger', '请追加报名或请假');
+    var listKey = isSignUp ? 'signUpList' : 'askForLeaveList';
+    var otherKey = isSignUp ? 'askForLeaveList' : 'signUpList';
+    var list = this.data.activityInfo[listKey] || [];
+    for (let i = 0; i < list.length; i++) {
+      if (list[i] && list[i].content === name) {
+        this.notify('warning', name + (isSignUp ? '已报名' : '已请假'));
+        if (isSignUp) { this.resetSUMap(this); } else { this.resetAFLMap(this); }
         return;
       }
-      var _this = this;
-      this.updateActivityInfoViaCloud(this,
-        success => function(res) {
-          console.log('[云函数] [update]: ', res);
-          _this.notify('success', successText + "成功");
-        },
-        complete => function () {
-          _this.deleteNoneElementsInArray(_this);
-          _this.setData({
-            activityInfo: _this.data.activityInfo
-          });
-          _this.resetSUMap(_this);
-          _this.resetAFLMap(_this);
-          _this.sendTemplateUpdateMsg(_this, "有人" + successText + "了");
-          // 刷新list页面数据
-          _this.refreshListPage();
-        }
-      );
     }
-  },
-
-  checkSignUpList: function() {
-    if (this.data.signUpMap != null && this.data.signUpMap.content != '') {
-      for (let index = 0; index < this.data.activityInfo.signUpList.length; index++) {
-        let signUpMap = this.data.activityInfo.signUpList[index];
-        if (signUpMap != null && this.data.signUpMap.openid == signUpMap.openid &&
-          this.data.signUpMap.content == signUpMap.content) {
-            // 列表中存在此报名
-            this.notify('warning', this.data.signUpMap.content + "已报名");
-            this.resetSUMap(this);
-            return true;
-        }
-      }
-      this.data.activityInfo.signUpList.push(this.data.signUpMap);
-      // 将请假列表中的报名人删除
-      var _this = this;
-      this.data.activityInfo.askForLeaveList.forEach(function(item, index, arr) {
-        if (item != null && item.content == _this.data.signUpMap.content &&
-          item.openid == _this.data.signUpMap.openid) {
-          arr.splice(index, 1);
-        }
-      });
+    list.push({ content: name, close: true });
+    this.data.activityInfo[listKey] = list;
+    this.data.activityInfo[otherKey] = (this.data.activityInfo[otherKey] || []).filter(function (item) {
+      return !item || item.content !== name;
+    });
+    if (-1 == this.data.activityInfo.referredOpenIds.indexOf(app.globalData.openid)) {
+      this.data.activityInfo.referredOpenIds.push(app.globalData.openid);
     }
-    return false;
-  },
-
-  checkAskForLeaveList: function() {
-    if (this.data.askForLeaveMap != null && this.data.askForLeaveMap.content != '') {
-      for (let index = 0; index < this.data.activityInfo.askForLeaveList.length; index++) {
-        let askForLeaveMap = this.data.activityInfo.askForLeaveList[index];
-        if (askForLeaveMap != null && this.data.askForLeaveMap.openid == askForLeaveMap.openid &&
-          this.data.askForLeaveMap.content == askForLeaveMap.content) {
-            // 列表中存在此请假
-            this.notify('warning', this.data.askForLeaveMap.content + "已请假");
-            this.resetAFLMap(this);
-            return true;
-        }
-      }
-      this.data.activityInfo.askForLeaveList.push(this.data.askForLeaveMap);
-      // 将报名列表中的请假人删除
-      var _this = this;
-      this.data.activityInfo.signUpList.forEach(function(item, index, arr) {
-        if (item != null && item.content == _this.data.askForLeaveMap.content &&
-          item.openid == _this.data.askForLeaveMap.openid) {
-          arr.splice(index, 1);
-        }
-      });
-    }
-    return false;
+    this.data.activityInfo.updateTime = new Date().getTime();
+    var saved = localActivities.saveLocalActivity(this.data.activityInfo);
+    this.data.activityInfo = saved;
+    this.data.activityId = saved._id;
+    this.deleteNoneElementsInArray(this);
+    this.setData({
+      activityInfo: this.data.activityInfo,
+      activityId: this.data.activityId
+    });
+    this.resetSUMap(this);
+    this.resetAFLMap(this);
+    this.notify('success', name + (isSignUp ? '已加入报名名单' : '已加入请假名单'));
+    this.refreshListPage();
   },
 
   // 更新自己发布的活动可以使用数据库更新方式
@@ -612,101 +536,31 @@ Page({
   // 点击报名或者请假标签的删除按钮后触发
   onTagClose: function (e) {
     console.log(e);
-    // 从报名列表或者请假列表中删除自己
+    var that = this;
     Dialog.confirm({
       title: '提示',
       message: '确认是否取消？',
       zIndex: 999
     }).then(() => {
-      // on confirm
-      var that = this;
-      var dataIndex = parseInt(e.target.dataset.index);
-      var tagId = e.target.id;
-      var tagDeleteTip = '';
-      if ("signUp-tag" == tagId) {
-        // 删除自己的报名信息
-        that.data.activityInfo.signUpList.forEach(function (item, index, arr) {
-          if (index === dataIndex) {
-            arr.splice(index, 1);
-          }
+      var dataIndex = parseInt(e.currentTarget.dataset.index);
+      var tagId = e.currentTarget.id;
+      var listKey = ('signUp-tag' === tagId) ? 'signUpList' : 'askForLeaveList';
+      var tagDeleteTip = ('signUp-tag' === tagId) ? '取消报名' : '取消请假';
+      var list = that.data.activityInfo[listKey] || [];
+      if (dataIndex >= 0 && dataIndex < list.length) {
+        list.splice(dataIndex, 1);
+        that.data.activityInfo[listKey] = list;
+        that.data.activityInfo.updateTime = new Date().getTime();
+        var saved = localActivities.saveLocalActivity(that.data.activityInfo);
+        that.data.activityInfo = saved;
+        that.data.activityId = saved._id;
+        that.deleteNoneElementsInArray(that);
+        that.setData({
+          activityInfo: that.data.activityInfo,
+          activityId: that.data.activityId
         });
-        tagDeleteTip = "取消报名";
-      }
-      if ("askForLeave-tag" == tagId) {
-        // 删除自己的请假信息
-        that.data.activityInfo.askForLeaveList.forEach(function (item, index, arr) {
-          if (index === dataIndex) {
-            arr.splice(index, 1);
-          }
-        });
-        tagDeleteTip = "取消请假";
-      }
-      // 将关联的openid删除（发布者的openid除外）
-      if (that.data.activityInfo._openid != app.globalData.openid) {
-        // 在报名列表中查找自己的报名信息
-        let foundSU = false;
-        for (let i = 0; i < that.data.activityInfo.signUpList.length; i++) {
-          let signUpMap = that.data.activityInfo.signUpList[i];
-          if (signUpMap.openid == app.globalData.openid) {
-            foundSU = true;
-            break;
-          }
-        }
-        // 在请假列表中查找自己的请假信息
-        let foundAFL = false;
-        for (let i = 0; i < that.data.activityInfo.askForLeaveList.length; i++) {
-          let askForLeaveMap = that.data.activityInfo.askForLeaveList[i];
-          if (askForLeaveMap.openid == app.globalData.openid) {
-            foundAFL = true;
-            break;
-          }
-        }
-        if (!foundSU && !foundAFL) {
-          // 删除关联的openid
-          that.data.activityInfo.referredOpenIds.forEach(function (item, index, arr) {
-            if (item === app.globalData.openid) {
-              arr.splice(index, 1);
-            }
-          });
-        }
-      }
-      // 执行更新操作
-      if (that.data.publisher) {
-        that.updateActivityInfoViaDB(that,
-          success => function (res) {
-            console.log('[update]: ', res);
-            that.notify('success', tagDeleteTip + "成功");
-          },
-          complete => function (res) {
-            that.deleteNoneElementsInArray(that);
-            that.setData({
-              activityInfo: that.data.activityInfo
-            });
-            that.resetSUMap(that);
-            that.resetAFLMap(that);
-            that.sendTemplateUpdateMsg(that, "有人" + tagDeleteTip + "了");
-            // 刷新list页面数据
-            that.refreshListPage();
-          }
-        );
-      } else {
-        that.updateActivityInfoViaCloud(that,
-          success => function (res) {
-            console.log('[云函数] [update]: ', res);
-            that.notify('success', tagDeleteTip + "成功");
-          },
-          complete => function () {
-            that.deleteNoneElementsInArray(that);
-            that.setData({
-              activityInfo: that.data.activityInfo
-            });
-            that.resetSUMap(that);
-            that.resetAFLMap(that);
-            that.sendTemplateUpdateMsg(that, "有人" + tagDeleteTip + "了");
-            // 刷新list页面数据
-            that.refreshListPage();
-          }
-        );
+        that.notify('success', tagDeleteTip + '成功');
+        that.refreshListPage();
       }
     }).catch(() => {
       // on cancel
@@ -835,6 +689,7 @@ Page({
   },
 
   toLocationPage: function() {
+    this.data.pendingLocationFromPicker = true;
     var page_url = '/pages/location/location?from=editActivity';
     wx.navigateTo({
       url: page_url,
@@ -937,6 +792,7 @@ Page({
   },
   //绘制图片封装
   drawImage: function(ctx, url, x, y, w, h) {
+    var scale = wx.getSystemInfoSync().windowWidth / 375;
     ctx.drawImage(url, x * scale, y * scale, w * scale, h * scale);
   },
 
@@ -1127,7 +983,6 @@ Page({
       var tagId = e.target.id;
       if ("signUp" == tagId) { 
         this.data.signUpMap = {
-          openid: app.globalData.openid,
           content: this.data.nameNote,
           close: true
         };
@@ -1143,7 +998,6 @@ Page({
         }, 500);
       } else if ("askForLeave" == tagId) {
         this.data.askForLeaveMap = {
-          openid: app.globalData.openid,
           content: this.data.nameNote,
           close: true
         };

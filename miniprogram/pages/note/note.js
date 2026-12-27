@@ -25,11 +25,11 @@ Page({
 
   setNameNoteInput: function (event) {
     var inputStr = event.detail;
-    if (inputStr && inputStr.length > 0) {
-      this.data.nameNote = util.trim(inputStr);
-    } else {
-      this.data.nameNote = '';
-    }
+    var nameNote = (inputStr && inputStr.length > 0) ? util.trim(inputStr) : '';
+    this.data.nameNote = nameNote;
+    this.setData({
+      nameNote: nameNote
+    });
   },
 
   queryNoteRecord: function (_this) {

@@ -19,13 +19,8 @@
     </view>
 
     <van-cell-group wx:if="{{activities.length}}" title="近期参与过的所有活动">
-      <van-swipe-cell right-width="{{65}}" wx:for="{{activities}}" wx:key="key" wx:for-item="item" data-index="{{index}}" async-close bind:close="onCellClose">
-        <van-cell center is-link="{{!item.hasNewActivityInfo}}" border clickable title="活动主题：{{item.subject}}" use-label-slot="{{true}}" url="../editActivity/editActivity?id={{item._id}}">
-          <view slot="right-icon">
-            <view hidden="{{!item.hasNewActivityInfo}}">
-              <van-tag round type="danger">new</van-tag>
-            </view>
-          </view>
+      <van-swipe-cell right-width="{{65}}" wx:for="{{activities}}" wx:key="_id" wx:for-item="item" data-index="{{index}}" async-close bind:close="onCellClose">
+        <van-cell center is-link border clickable title="活动主题：{{item.subject}}" use-label-slot="{{true}}" url="../editActivity/editActivity?id={{item._id}}">
           <view slot="label">
             <view>活动时间：{{item.showTime}}</view>
             <view>活动时长：{{item.duration}}分钟</view>

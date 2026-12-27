@@ -80,7 +80,7 @@
     <map id="map" longitude="{{activityInfo.location.longitude}}" latitude="{{activityInfo.location.latitude}}" scale="14" markers="{{markers}}" show-compass="true" enable-zoom="false" enable-scroll='{{false}}'></map>
 
     <view hidden="{{expired}}" class="btns">
-      <van-button wx:if="{{publisher}}" type="primary" size="large" bind:click="submitActivityInfo">发布活动</van-button>
+      <van-button wx:if="{{publisher}}" type="primary" size="large" bind:click="submitActivityInfo">{{submitButtonText}}</van-button>
       <van-button wx:if="{{publisher}}" disabled="{{publishNewActivity}}" type="default" size="large" open-type="share">转发活动</van-button>
       <van-button wx:else disabled="{{publishNewActivity}}" type="primary" size="large" open-type="share">转发活动</van-button>
     </view>

@@ -54,7 +54,7 @@ Page({
 
   onCellClose(e) {
     console.log('delete button tap');
-    var dataIndex = parseInt(e.target.dataset.index);
+    var dataIndex = parseInt(e.currentTarget.dataset.index);
     const { position, instance } = e.detail;
     switch (position) {
       case 'left':
@@ -74,8 +74,12 @@ Page({
     if ('outside' === e.detail) return;
 
     if ('editActivity' === this.data.previousPage) {
-      var dataIndex = parseInt(e.target.dataset.index);
+      var dataIndex = parseInt(e.currentTarget.dataset.index);
       var location = this.data.locations[dataIndex];
+      if (!location) {
+        this.notify('warning', '未找到该常用位置');
+        return;
+      }
       let pages = getCurrentPages();
       if (pages.length >= 2) {
         let prevPage = pages[pages.length - 2];
@@ -89,6 +93,8 @@ Page({
           delta: 1
         })
       }, 500);
+    } else {
+      this.notify('primary', '常用位置请从「编辑活动」的场地入口选用');
     }
   },
 
@@ -109,7 +115,10 @@ Page({
       },
       fail: function (res) {
         console.log(res);
-        that.notify('warning', '无法调起地图选点，可改用「手动填写场地」');
+        that.notify('warning', '无法调起地图选点，已展开手动填写');
+        that.setData({
+          showManualForm: true
+        });
       }
     })
   },
