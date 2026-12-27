@@ -241,9 +241,32 @@ Page({
     return true;
   },
 
+  getCurrentIdentity: function(ownerId) {
+    if (ownerId && String(ownerId).indexOf('local_') === 0) {
+      return app.globalData.openid;
+    }
+    return app.globalData.cloudOpenId || app.globalData.openid;
+  },
+
+  refreshPublisher: function () {
+    var ownerId = this.data.activityInfo && this.data.activityInfo._openid;
+    if (!ownerId) return;
+    var isPublisher = ownerId === this.getCurrentIdentity(ownerId);
+    if (isPublisher !== this.data.publisher) {
+      this.data.publisher = isPublisher;
+      this.setData({
+        publisher: isPublisher,
+        subjectDisabled: !isPublisher || this.data.expired,
+        timeDisabled: !isPublisher || this.data.expired,
+        locationDisabled: !isPublisher || this.data.expired
+      });
+    }
+  },
+
   adjustUIItems: function(_this) {
-    // 检查本场活动是否为自己发布的活动
-    if (_this.data.activityInfo._openid != app.globalData.openid) {
+    // 检查本场活动是否为自己发布的活动（云端真实 openid 优先）
+    var ownerId = _this.data.activityInfo && _this.data.activityInfo._openid;
+    if (ownerId && ownerId !== _this.getCurrentIdentity(ownerId)) {
       _this.data.publisher = false;
       _this.renderPage(_this, true);
     }

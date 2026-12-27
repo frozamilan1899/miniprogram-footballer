@@ -113,7 +113,13 @@ App({
         var openid = res && res.result && res.result.openid;
         if (openid) {
           that.globalData.cloudOpenId = openid;
+          that.globalData.openid = openid;
           console.log('cloud openid ready');
+          if (that.CallbackFn) that.CallbackFn(openid);
+          var pages = getCurrentPages();
+          for (var i = 0; i < pages.length; i++) {
+            if (pages[i].refreshPublisher) pages[i].refreshPublisher();
+          }
         }
         // 云函数可调用即视为云端就绪；公开只读的 list 不依赖 openid
         that.globalData.cloudReady = true;
