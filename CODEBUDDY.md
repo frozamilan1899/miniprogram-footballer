@@ -7,16 +7,16 @@
 ## 技术栈与目录
 - 原生小程序（无 Taro / uni-app），云开发 + 云数据库
 - `miniprogram/`：主程序；`pages/` 6 个页面 + `match`（未注册）；`common-js/util.js`；`common-style/`；`images/`
-- `cloudfunctions/`：5 个云函数 `login`、`send_template_cancel`、`send_template_update`、`update_activity`、`update_auth`
+- `cloudfunctions/`：3 个现役云函数 `login`、`activities`、`userSettings`（旧通知相关 4 个已删除）
 - UI 组件：Vant Weapp 1.3.0，已构建在 `miniprogram/miniprogram_npm/@vant/weapp/`，页面直接按相对路径 `import`，**不要**随意删除或重建该目录
 - 根目录 `package.json` 仅用于依赖声明；根 `node_modules` 已移出项目并加入 `.gitignore`，不要恢复
 
 ## 不可随意改动的关键配置
-- `miniprogram/common-js/cloudConfig.js`：新云环境 ID `footballer-dev-d4ggyq0ypd9125b86`（微信体验版 6 个月，后续升个人版）；**不要在业务代码里硬编码环境 ID**。`app.js` 已恢复 `wx.cloud.init`，本地 openid 兜底保留，云端 openid 与数据库接管尚未开始
-- `project.config.json`：AppID `wx0d46f913bb3935e6`，`libVersion` 3.7.8，本地有未提交改动（适配新版开发者工具）
-- 订阅消息模板 ID 硬编码在两个 `send_template_*` 云函数内，改动前必须确认模板是否仍有效
-- 数据库集合：旧环境 `footballer-tiny-nakea` 已过期，新环境集合尚未创建；原设计为 `activities`、`avatars`、`authorizations`、`notes`、`locations`，关键字段 `signUpList`、`askForLeaveList`、`referredOpenIds`、`updateTime`、`expectedCount`
-- 当前活动数据仍在本地存储 `footballer_local_activities`；个人设置（头像、名称备注、常用位置）已本地化，跨用户协同需迁到新云环境
+- `miniprogram/common-js/cloudConfig.js`：云环境 ID `footballer-dev-d4ggyq0ypd9125b86`（微信体验版 6 个月，长期用个人版）与订阅消息模板 ID；**不要在业务代码里硬编码环境 ID 或模板 ID**
+- `cloudfunctions/activities/config.js`：订阅模板 ID 与 `miniprogramState`（测试用 `trial`/`developer`，正式发布改回 `formal`），需与 `cloudConfig.js` 保持一致
+- `project.config.json`：AppID `wx0d46f913bb3935e6`，`libVersion` 3.7.8
+- 数据库集合（新环境）：`activities`（ADMINWRITE，读写全部走云函数，本地缓存 `footballer_local_activities` 仅同步读取）、`userSettings`（按真实 OPENID 隔离，存名称备注/常用位置/发布偏好；头像仍存本地）
+- 订阅通知：`activities` 云函数在报名/请假/删除时按 `subscribedOpenIds` 下发，一次授权一条，只消费实际收到的人
 
 ## 已知技术债（改造时优先考虑）
 1. 22 处前端直接 `db.collection()` 读写，权限与校验依赖数据库权限，建议收敛到云函数
@@ -31,7 +31,7 @@
 - 每次修改前先说明要改哪些文件；修改后列出改动并指出需要在微信开发者工具里验证的点
 - 涉及云数据库/云函数/订阅消息的真机能力，模拟器预览无法覆盖，必须提示在微信开发者工具或真机验证
 - 尊重现有页面路径与 tabBar 结构，避免破坏已发布用户的分享链接
-- 当前阶段：已完成本地单机版全部页面与 UI 精修（`dev-codebuddy @ 7e578f8`，版本基线 2.0.1.0），开始分阶段接入新云开发环境；先接通环境不迁数据，再恢复云函数/集合权限，最后迁移活动与在线报名
+- 当前阶段：已完成新云开发接入（活动云端权威 + 本地缓存、在线报名/请假、实时邀请页、足迹与海报、订阅通知、个人设置按 OPENID 上云）；版本基线 2.0.1.0，下一步是流量主/赞赏接入与正式发布
 - 产品定位：面向各种足球群管理者的通用约球与「足迹」记录工具；计划接入赞赏组件与流量主广告（Banner + 足迹海报激励视频）
 - 已确认的本地单机版设计决策：
   - 报名/请假：保留入口与 `signUpList`/`askForLeaveList` 字段，语义改为「本地参与名单 / 请假名单」，手写姓名、不挂 openid，为未来接云保留字段兼容

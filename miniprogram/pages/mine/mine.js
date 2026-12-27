@@ -1,6 +1,7 @@
 const app = getApp();
 const db = app.globalData.db || {};
 const localSettings = require('../../common-js/localSettings.js');
+const cloudUserSettings = require('../../common-js/cloudUserSettings.js');
 
 Page({
 
@@ -22,10 +23,11 @@ Page({
   },
 
   onShow: function () {
-    this.setData({
-      nameNote: this.data.nameNote
+    var that = this;
+    cloudUserSettings.syncFromCloud().then(function () {
+      that.queryNoteRecord(that);
+      that.refreshSettings();
     });
-    this.refreshSettings();
   },
 
   onPullDownRefresh: function() {

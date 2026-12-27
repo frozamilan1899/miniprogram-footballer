@@ -1,5 +1,6 @@
 const app = getApp();
 var util = require('../../common-js/util.js');
+var cloudUserSettings = require('../../common-js/cloudUserSettings.js');
 const db = app.globalData.db || {};
 
 import Notify from '../../miniprogram_npm/@vant/weapp/notify/notify';
@@ -46,7 +47,7 @@ Page({
       return;
     }
 
-    wx.setStorageSync(app.globalData.noteKey, this.data.nameNote);
+    cloudUserSettings.saveField('nameNote', this.data.nameNote);
     if ('editActivity' == this.data.previousPage || 'mine' == this.data.previousPage) {
       let pages = getCurrentPages();
       if (pages.length >= 2) {
@@ -60,7 +61,7 @@ Page({
   },
 
   deleteAndNaviback: function () {
-    wx.removeStorageSync(app.globalData.noteKey);
+    cloudUserSettings.saveField('nameNote', '');
     this.data.nameNote = '';
     if ('mine' == this.data.previousPage) {
       let pages = getCurrentPages();

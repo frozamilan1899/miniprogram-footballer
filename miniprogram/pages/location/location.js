@@ -1,5 +1,6 @@
 const app = getApp();
 const db = app.globalData.db || {};
+const cloudUserSettings = require('../../common-js/cloudUserSettings.js');
 const defaultCoordinate = {
   longitude: 108.95000,
   latitude: 34.26667
@@ -185,6 +186,7 @@ Page({
       location: location
     });
     wx.setStorageSync(app.globalData.locationsKey, locations);
+    cloudUserSettings.saveField('locations', locations);
     _this.notify('primary', '位置添加成功');
     if (resetUI) {
       _this.resetLocationList(_this);
@@ -197,6 +199,7 @@ Page({
     if (locations.length > 0) {
       locations[0].location = location;
       wx.setStorageSync(app.globalData.locationsKey, locations);
+      cloudUserSettings.saveField('locations', locations);
     }
     if (resetUI) {
       _this.resetLocationList(_this);
@@ -209,6 +212,7 @@ Page({
     if (dataIndex >= 0 && dataIndex < locations.length) {
       locations.splice(dataIndex, 1);
       wx.setStorageSync(app.globalData.locationsKey, locations);
+      cloudUserSettings.saveField('locations', locations);
     }
     _this.notify('primary', '位置删除成功');
     if (resetUI) {

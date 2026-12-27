@@ -1,4 +1,5 @@
 const localSettings = require('../../common-js/localSettings.js');
+const cloudUserSettings = require('../../common-js/cloudUserSettings.js');
 
 const DURATION_OPTIONS = ['30', '60', '90', '120', '150', '180'];
 const VENUE_OPTIONS = ['不设置', '跟随常用位置'];
@@ -98,11 +99,12 @@ Page({
   },
 
   savePreferences: function () {
-    localSettings.savePreferences({
+    const prefs = {
       defaultDuration: this.data.defaultDuration,
       defaultExpectedCount: this.data.defaultExpectedCount,
       useFirstLocationAsDefault: this.data.useFirstLocationAsDefault
-    });
+    };
+    cloudUserSettings.saveField('preferences', prefs);
     wx.showToast({ title: '设置已保存', icon: 'success' });
     setTimeout(function () {
       wx.navigateBack({ delta: 1 });

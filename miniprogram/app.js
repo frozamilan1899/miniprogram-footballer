@@ -123,10 +123,28 @@ App({
         }
         // 云函数可调用即视为云端就绪；公开只读的 list 不依赖 openid
         that.globalData.cloudReady = true;
+        that.syncUserSettings();
         that.importLocalOnce();
       },
       fail: function (err) {
         console.warn('login cloud function not deployed yet:', err && err.errMsg);
+      }
+    });
+  },
+
+  syncUserSettings: function () {
+    var cloudUserSettings = require('./common-js/cloudUserSettings.js');
+    cloudUserSettings.syncFromCloud().then(function () {
+      var pages = getCurrentPages();
+      for (var i = 0; i < pages.length; i++) {
+        var p = pages[i];
+        if (p.route === 'pages/activity/activity' && p.queryAvatarUrl) p.queryAvatarUrl(p);
+        if (p.route === 'pages/mine/mine' && p.queryNoteRecord) p.queryNoteRecord(p);
+        if (p.route === 'pages/mine/mine' && p.refreshSettings) p.refreshSettings();
+        if (p.route === 'pages/location/location' && p.queryLocationRecord) p.queryLocationRecord(p);
+        if (p.route === 'pages/note/note' && p.queryNoteRecord) p.queryNoteRecord(p);
+        if (p.route === 'pages/preferences/preferences' && p.loadPreferences) p.loadPreferences();
+        if (p.route === 'pages/editActivity/editActivity' && p.queryNoteRecord) p.queryNoteRecord(p);
       }
     });
   },
