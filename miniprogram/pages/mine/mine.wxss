@@ -192,12 +192,3 @@
   margin-top: 4rpx;
   background: #E5E5E5;
 }
-
-.stats-foot {
-  margin: 24rpx var(--space-md) 0;
-  padding: 16rpx 0 24rpx;
-  border-top: 1rpx solid #E5E5E5;
-  font-size: 24rpx;
-  line-height: 34rpx;
-  color: #888888;
-}

@@ -74,7 +74,6 @@
           <view class="stats-label">请假次数</view>
         </view>
       </view>
-      <view class="stats-foot">活动与个人设置已云端同步</view>
     </view>
     <view class="menu-card">
       <navigator class="menu-item menu-item--compact" url="../dataManage/dataManage">
