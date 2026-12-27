@@ -18,7 +18,7 @@
           <view class="stats-label">请假次数</view>
         </view>
       </view>
-      <view class="stats-foot">本地数据仅保存在当前设备</view>
+      <view class="stats-foot">活动与个人设置已云端同步</view>
     </view>
 
     <view class="group-title">本地数据</view>

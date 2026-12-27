@@ -2,10 +2,12 @@ const app = getApp();
 const db = app.globalData.db || {};
 const localSettings = require('../../common-js/localSettings.js');
 const cloudUserSettings = require('../../common-js/cloudUserSettings.js');
+const cloudConfig = require('../../common-js/cloudConfig.js');
 
 Page({
 
   data: {
+    appVersion: cloudConfig.appVersion,
     avatarUrl: '',
     nameNote: '',
     durationText: '120 分钟',
@@ -76,7 +78,7 @@ Page({
   showAbout: function () {
     wx.showModal({
       title: '关于咱们球场见',
-      content: '本地单机版 v1.0\n活动与设置数据仅保存在当前设备，清空缓存或换机前请先在「数据管理」中导出备份。',
+      content: '咱们球场见 v' + cloudConfig.appVersion + '\n面向足球群的约球与足迹记录工具。\n活动、报名名单与个人设置按微信身份云端同步，换设备登录自动恢复；头像保存在当前设备。',
       confirmColor: '#07C160',
       showCancel: false
     });
