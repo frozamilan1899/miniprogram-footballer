@@ -10,81 +10,101 @@
     </van-popup>
 
     <van-popup show="{{showDurationPickerFlag}}" position="bottom" custom-style="height:45%">
-      <van-picker show-toolbar="true" columns="{{durationColumns}}" default-index="{{2}}" bind:cancel="onDurationPickerCancel" bind:confirm="onDurationPickerConfirm" />
+      <van-picker show-toolbar="true" columns="{{durationColumns}}" default-index="{{3}}" bind:cancel="onDurationPickerCancel" bind:confirm="onDurationPickerConfirm" />
     </van-popup>
 
-    <view hidden="{{expired || hideAuthMsgBtnFlag}}">
+    <view hidden="{{expired || hideAuthMsgBtnFlag}}" class="auth-wrap">
       <van-button type="primary" size="large" bind:click="onUserAuthMsg">订阅一次「报名进展通知」消息</van-button>
     </view>
 
-    <van-field clickable="{{!subjectDisabled}}" readonly="{{subjectDisabled}}" value="{{activityInfo.subject}}" label="活动主题" type="textarea" placeholder="输入活动主题" autosize clearable="{{true}}" required="{{!expired && publisher}}" bind:input='setSubjectInput'>
-    <view hidden="{{subjectDisabled}}" slot="right-icon">
-        <image class="" src="../../images/input.png" />
-      </view>
-    </van-field>
+    <view class="form-card">
+      <view class="form-card__title">基本信息</view>
 
-    <van-field is-link="{{!timeDisabled}}" readonly label="活动时间" value="{{activityInfo.showTime}}" required="{{!expired && publisher}}" placeholder="选取活动时间" bindtap="showTimePicker">
-    </van-field>
+      <view class="field-block">
+        <view class="field-label">活动主题<text wx:if="{{!expired && publisher}}" class="field-required">*</text></view>
+        <view class="subject-row">
+          <input class="subject-input" value="{{activityInfo.subject}}" placeholder="输入活动主题" disabled="{{subjectDisabled}}" bindinput="setSubjectInput" />
+          <image wx:if="{{!subjectDisabled}}" class="subject-icon" src="../../images/input.png" />
+        </view>
+      </view>
 
-    <van-field is-link="{{!timeDisabled}}" readonly label="活动时长" value="{{activityInfo.duration}}分钟" placeholder="选取活动时长" bindtap="showDurationPicker">
-    </van-field>
+      <view class="field-block">
+        <view class="field-label">日期时间<text wx:if="{{!expired && publisher}}" class="field-required">*</text></view>
+        <view class="field-value field-value--left {{expired ? 'field-value--muted' : ''}}" bindtap="showTimePicker">{{activityInfo.showTime || '选取活动时间'}}{{expired ? '' : ' ›'}}</view>
+      </view>
 
-    <van-field id="signUp" clickable="{{!expired}}" label="报名列表" required="{{!expired && !publisher}}" disabled="{{expired}}" value="{{fieldSUValue}}" wx:if="{{!expired}}" placeholder="点+号或输入" type="text" confirm-type="报名" bind:input='setSUInput' bind:blur="updateActivityInfo" bind:click-icon="inputNameNote">
-      <view hidden="{{expired}}" slot="right-icon">
-        <image class="" src="../../images/add.png" />
+      <view class="field-block field-block--inline">
+        <view class="field-label">活动时长</view>
+        <view class="field-value field-value--green {{expired ? 'field-value--muted' : ''}}" bindtap="showDurationPicker">{{activityInfo.duration}} 分钟{{expired ? '' : ' ›'}}</view>
       </view>
-    </van-field>
-    <van-field id="signUp" clickable="{{!expired}}" label="报名列表" required="{{!expired && !publisher}}" disabled="{{expired}}" value="{{fieldSUValue}}" wx:if="{{expired}}" placeholder="共有{{activityInfo.signUpList.length}}人报名" type="text" confirm-type="报名" bind:input='setSUInput' bind:blur="updateActivityInfo" bind:click-icon="inputNameNote">
-      <view hidden="{{expired}}" slot="right-icon">
-        <image class="" src="../../images/add.png" />
+
+      <view class="field-block field-block--inline field-block--last">
+        <view class="field-label">参与人数</view>
+        <view class="expected-wrap">
+          <input class="expected-input" type="number" value="{{expectedCountInput}}" placeholder="选填" placeholder-class="expected-placeholder" disabled="{{expired}}" bindinput="onExpectedCountInput" />
+          <text class="expected-unit" wx:if="{{expectedCountInput}}">人</text>
+          <text class="expected-arrow">›</text>
+        </view>
       </view>
-    </van-field>
-    <text class="tag-total" wx:if="{{!expired}}" hidden="{{!(activityInfo.signUpList.length)}}">已有{{activityInfo.signUpList.length}}人报名</text>
-    <view class="tag-list" hidden="{{!(activityInfo.signUpList.length)}}">
-      <view class="tag-item" wx:for="{{activityInfo.signUpList}}" wx:key="key" wx:for-item="item">
-        <van-tag id="signUp-tag" closeable="{{item.close && !expired}}" size="large" bind:close="onTagClose" type="success" data-index="{{index}}">
-          {{item.content}}
-        </van-tag>
-      </view>
+      <view class="field-hint">填写后活动卡片显示「报名 6/11」进度</view>
     </view>
 
-    <van-field id="askForLeave" clickable="{{!expired}}" label="请假列表" required="{{!expired && !publisher}}" disabled="{{expired}}" value="{{fieldAFLValue}}" wx:if="{{!expired}}" placeholder="点+号或输入" type="text" confirm-type="请假" bind:input='setAFLInput' bind:blur="updateActivityInfo" bind:click-icon="inputNameNote">
-      <view hidden="{{expired}}" slot="right-icon">
-        <image class="" src="../../images/add.png" />
+    <view class="form-card">
+      <view class="form-card__title">活动场地</view>
+      <view class="venue-tip {{activityInfo.location.name ? 'venue-tip--selected' : ''}}" bindtap="toLocationPage">
+        <text class="venue-name" wx:if="{{activityInfo.location.name}}">{{activityInfo.location.name}}</text>
+        <text class="venue-guide" wx:elif="{{!expired}}">点击选点或手动填写 ›</text>
+        <text class="venue-guide" wx:else>未设置场地</text>
+        <text class="venue-change" wx:if="{{activityInfo.location.name && !expired}}">更换 ›</text>
       </view>
-    </van-field>
-    <van-field id="askForLeave" clickable="{{!expired}}" label="请假列表" required="{{!expired && !publisher}}" disabled="{{expired}}" value="{{fieldAFLValue}}" wx:if="{{expired}}" placeholder="共有{{activityInfo.askForLeaveList.length}}人请假"  type="text" confirm-type="请假" bind:input='setAFLInput' bind:blur="updateActivityInfo" bind:click-icon="inputNameNote">
-      <view hidden="{{expired}}" slot="right-icon">
-        <image class="" src="../../images/add.png" />
-      </view>
-    </van-field>
-    <text class="tag-total" wx:if="{{!expired}}" hidden="{{!(activityInfo.askForLeaveList.length)}}">已有{{activityInfo.askForLeaveList.length}}人请假</text>
-    <view class="tag-list" hidden="{{!(activityInfo.askForLeaveList.length)}}">
-      <view class="tag-item" wx:for="{{activityInfo.askForLeaveList}}" wx:key="key" wx:for-item="item">
-        <van-tag id="askForLeave-tag" closeable="{{item.close && !expired}}" size="large" bind:close="onTagClose" type="success" data-index="{{index}}">
-          {{item.content}}
-        </van-tag>
-      </view>
+      <view class="venue-address" wx:if="{{activityInfo.location.address}}" bindtap="openLocation">{{activityInfo.location.address}}</view>
+      <map id="map" wx:if="{{activityInfo.location.name}}" longitude="{{activityInfo.location.longitude}}" latitude="{{activityInfo.location.latitude}}" scale="14" markers="{{markers}}" show-compass="true" enable-zoom="false" enable-scroll='{{false}}'></map>
     </view>
 
-    <van-field readonly required="{{!expired && publisher}}" label="场地名称" placeholder="点+号选取活动位置" value="{{activityInfo.location.name}}" type="textarea" autosize bind:click-icon="toLocationPage">
-      <view hidden="{{locationDisabled}}" slot="right-icon">
-        <image class="" src="../../images/add.png" />
-      </view>
-    </van-field>
-    <van-field readonly required="{{!expired && publisher}}" label="场地地址" value="{{activityInfo.location.address}}" type="textarea" autosize bind:click-icon="openLocation">
-      <view hidden="{{!activityInfo.location.address.length}}" slot="right-icon">
-        <image src="../../images/info.png" />
-      </view>
-    </van-field>
-    <map id="map" longitude="{{activityInfo.location.longitude}}" latitude="{{activityInfo.location.latitude}}" scale="14" markers="{{markers}}" show-compass="true" enable-zoom="false" enable-scroll='{{false}}'></map>
+    <view class="form-card">
+      <view class="form-card__title">参与名单</view>
 
-    <view hidden="{{expired}}" class="btns">
-      <van-button wx:if="{{publisher}}" type="primary" size="large" bind:click="submitActivityInfo">{{submitButtonText}}</van-button>
-      <van-button wx:if="{{publisher}}" disabled="{{publishNewActivity}}" type="default" size="large" open-type="share">转发活动</van-button>
-      <van-button wx:else disabled="{{publishNewActivity}}" type="primary" size="large" open-type="share">转发活动</van-button>
+      <view class="member-block">
+        <view class="member-label">报名列表</view>
+        <view class="member-row">
+          <input id="signUp" class="member-input" value="{{fieldSUValue}}" placeholder="{{expired ? '共有' + activityInfo.signUpList.length + '人报名' : '点+号或输入'}}" placeholder-class="member-placeholder" confirm-type="报名" disabled="{{expired}}" bindinput="setSUInput" bindblur="updateActivityInfo" />
+          <button wx:if="{{!expired}}" id="signUp" class="member-add" bindtap="inputNameNote">+</button>
+        </view>
+      </view>
+      <view class="member-divider"></view>
+      <text class="tag-total" hidden="{{!(activityInfo.signUpList.length)}}">已有{{activityInfo.signUpList.length}}人报名</text>
+      <view class="tag-list" hidden="{{!(activityInfo.signUpList.length)}}">
+        <view class="tag-item" wx:for="{{activityInfo.signUpList}}" wx:key="key" wx:for-item="item">
+          <van-tag id="signUp-tag" custom-class="member-tag" closeable="{{item.close && !expired}}" size="large" bind:close="onTagClose" type="success" data-index="{{index}}">
+            {{item.content}}
+          </van-tag>
+        </view>
+      </view>
+
+      <view class="member-block">
+        <view class="member-label">请假列表</view>
+        <view class="member-row">
+          <input id="askForLeave" class="member-input" value="{{fieldAFLValue}}" placeholder="{{expired ? '共有' + activityInfo.askForLeaveList.length + '人请假' : '点+号或输入'}}" placeholder-class="member-placeholder" confirm-type="请假" disabled="{{expired}}" bindinput="setAFLInput" bindblur="updateActivityInfo" />
+          <button wx:if="{{!expired}}" id="askForLeave" class="member-add" bindtap="inputNameNote">+</button>
+        </view>
+      </view>
+      <view class="member-divider"></view>
+      <text class="tag-total" hidden="{{!(activityInfo.askForLeaveList.length)}}">已有{{activityInfo.askForLeaveList.length}}人请假</text>
+      <view class="tag-list" hidden="{{!(activityInfo.askForLeaveList.length)}}">
+        <view class="tag-item" wx:for="{{activityInfo.askForLeaveList}}" wx:key="key" wx:for-item="item">
+          <van-tag id="askForLeave-tag" custom-class="member-tag" closeable="{{item.close && !expired}}" size="large" bind:close="onTagClose" type="success" data-index="{{index}}">
+            {{item.content}}
+          </van-tag>
+        </view>
+      </view>
+      <view class="list-hint">输入姓名报名或请假，点 + 带出备注</view>
     </view>
 
-    <van-divider contentPosition="center">相约同城，球场竞技</van-divider>
+    <view hidden="{{expired}}" class="bottom-bar">
+      <view class="bottom-bar__row {{publisher ? '' : 'bottom-bar__row--single'}}">
+        <button wx:if="{{publisher}}" class="submit-btn" bindtap="submitActivityInfo">{{submitButtonText}}</button>
+        <button class="share-btn" disabled="{{publishNewActivity}}" open-type="share">转发活动</button>
+      </view>
+    </view>
   </view>
 </view>

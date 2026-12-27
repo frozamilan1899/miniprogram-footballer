@@ -1,0 +1,249 @@
+.page-body {
+  background: #F6F6F6;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  width: 100%;
+  padding-bottom: 200rpx;
+  box-sizing: border-box;
+}
+
+.invite-card {
+  margin: var(--space-md) var(--space-md) 0;
+  background: #FFFFFF;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.invite-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 108rpx;
+  padding: 0 var(--space-md);
+  background: #E8F8EE;
+  box-sizing: border-box;
+}
+
+.invite-card__dot {
+  font-size: 28rpx;
+  line-height: 40rpx;
+  color: #07C160;
+}
+
+.invite-card__from {
+  font-size: 24rpx;
+  line-height: 34rpx;
+  color: #07C160;
+}
+
+.invite-card__body {
+  display: flex;
+  align-items: flex-start;
+  padding: 28rpx var(--space-md) 16rpx;
+}
+
+.invite-date {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 108rpx;
+  height: 146rpx;
+  margin-right: 20rpx;
+  background: #07C160;
+  border-radius: 12rpx;
+  flex-shrink: 0;
+}
+
+.invite-date--muted {
+  background: #B0B0B0;
+}
+
+.invite-date__day {
+  font-size: 28rpx;
+  line-height: 40rpx;
+  color: #FFFFFF;
+}
+
+.invite-date__week {
+  font-size: 24rpx;
+  line-height: 36rpx;
+  color: #FFFFFF;
+}
+
+.invite-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.invite-main__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.invite-main__title {
+  flex: 1;
+  font-size: 32rpx;
+  line-height: 44rpx;
+  color: #191919;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.invite-status {
+  padding: 4rpx 16rpx;
+  margin-left: 8rpx;
+  background: #E8F8EE;
+  border-radius: 22rpx;
+  font-size: 24rpx;
+  line-height: 34rpx;
+  color: #07C160;
+  flex-shrink: 0;
+}
+
+.invite-status--muted {
+  background: #F0F0F0;
+  color: #888888;
+}
+
+.invite-main__primary {
+  margin-top: 8rpx;
+  font-size: 28rpx;
+  line-height: 40rpx;
+  color: #191919;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.invite-main__secondary {
+  margin-top: 4rpx;
+  font-size: 24rpx;
+  line-height: 34rpx;
+  color: #888888;
+}
+
+.invite-card__foot {
+  padding: 12rpx var(--space-md) 28rpx;
+  border-top: 1rpx solid #E5E5E5;
+}
+
+.invite-progress {
+  display: flex;
+  align-items: center;
+}
+
+.invite-progress__track {
+  width: 400rpx;
+  height: 12rpx;
+  margin-right: 20rpx;
+  background: #E5E5E5;
+  border-radius: 6rpx;
+  overflow: hidden;
+}
+
+.invite-progress__fill {
+  height: 100%;
+  background: #07C160;
+  border-radius: 6rpx;
+}
+
+.invite-progress__text {
+  font-size: 24rpx;
+  line-height: 34rpx;
+  color: #07C160;
+}
+
+.invite-note {
+  margin-top: 12rpx;
+  font-size: 24rpx;
+  line-height: 34rpx;
+  color: #888888;
+}
+
+.info-card {
+  margin: var(--space-md) var(--space-md) 0;
+  padding: 28rpx var(--space-md);
+  background: #FFFFFF;
+  border-radius: var(--radius-sm);
+  box-sizing: border-box;
+}
+
+.info-card__title {
+  font-size: 28rpx;
+  line-height: 40rpx;
+  color: #191919;
+}
+
+.info-card__desc {
+  margin-top: 12rpx;
+  font-size: 24rpx;
+  line-height: 36rpx;
+  color: #888888;
+}
+
+.invalid-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 180rpx var(--space-md) 60rpx;
+}
+
+.invalid-state__icon {
+  width: 184rpx;
+  height: 184rpx;
+  background: #E8F8EE;
+  border-radius: 50%;
+}
+
+.invalid-state__title {
+  margin-top: 48rpx;
+  font-size: 32rpx;
+  line-height: 44rpx;
+  color: #191919;
+}
+
+.invalid-state__desc {
+  margin-top: 16rpx;
+  font-size: 24rpx;
+  line-height: 36rpx;
+  color: #888888;
+  text-align: center;
+}
+
+.invalid-state__btn {
+  margin-top: 48rpx;
+  width: 308rpx;
+  height: 76rpx;
+  line-height: 76rpx;
+  text-align: center;
+  background: #07C160;
+  border-radius: 12rpx;
+  font-size: 28rpx;
+  color: #FFFFFF;
+}
+
+.bottom-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 100;
+  padding: var(--space-sm) var(--space-md) calc(var(--space-sm) + env(safe-area-inset-bottom));
+  background: #FFFFFF;
+  border-top: 1rpx solid #E5E5E5;
+}
+
+.bottom-bar__btn {
+  width: 100%;
+  height: 88rpx;
+  line-height: 88rpx;
+  text-align: center;
+  background: #07C160;
+  border-radius: var(--radius-sm);
+  font-size: 32rpx;
+  color: #FFFFFF;
+}

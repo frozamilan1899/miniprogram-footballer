@@ -18,23 +18,37 @@
   background-color: #F6F6F6;
 }
 
+.avatar-btn {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  margin: var(--space-sm) 0 0 var(--space-lg);
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  line-height: normal;
+  flex-shrink: 0;
+}
+
+.avatar-btn::after {
+  border: none;
+}
+
 .userAvatar {
-  overflow:hidden;  
+  overflow: hidden;
   display: block;
-  width: 88rpx;  
-  height: 88rpx;  
-  margin-top: 20rpx;
-  margin-left: 24rpx;
-  border-radius: 50%;  
-  border: 2px solid #fff;
+  width: 88rpx;
+  height: 88rpx;
+  border-radius: 50%;
+  border: 2rpx solid #fff;
 }
 
 .userNickName {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 16px;
+  font-size: var(--font-title);
   line-height: 88rpx;  
-  margin-top: 15rpx;
-  margin-left: 20rpx;
+  margin-top: var(--space-sm);
+  margin-left: var(--space-sm);
 }

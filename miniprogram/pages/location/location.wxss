@@ -16,9 +16,8 @@ page {
   align-items: center;
   justify-content: center;
   width: 65px;
-  height: 44px;
-  font-size: 15px;
-  line-height: 44px;
+  height: 100%;
+  font-size: var(--font-body);
   color: #fff;
   text-align: center;
   background-color: #ee0a24;
@@ -30,35 +29,35 @@ page {
 }
 
 .manual-btn-wrap {
-  margin-top: 20rpx;
+  margin-top: var(--space-sm);
 }
 
 .manual-form {
-  margin: 30rpx 30rpx 0;
-  padding: 24rpx;
+  margin: var(--space-md) var(--space-lg) 0;
+  padding: var(--space-md);
   background: #F8F8F8;
-  border-radius: 12rpx;
+  border-radius: var(--radius-md);
 }
 
 .manual-field {
   display: flex;
   flex-direction: column;
-  margin-bottom: 20rpx;
+  margin-bottom: var(--space-sm);
 }
 
 .manual-label {
-  margin-bottom: 10rpx;
-  font-size: 26rpx;
+  margin-bottom: var(--space-xs);
+  font-size: var(--font-body);
   color: #333;
 }
 
 .manual-input {
   height: 72rpx;
-  padding: 0 20rpx;
+  padding: 0 var(--space-sm);
   background: #fff;
   border: 1rpx solid #EBEBEB;
-  border-radius: 8rpx;
-  font-size: 28rpx;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-body);
 }
 
 .manual-actions {
@@ -67,5 +66,5 @@ page {
 }
 
 .manual-actions van-button {
-  margin-left: 20rpx;
+  margin-left: var(--space-sm);
 }

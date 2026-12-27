@@ -33,6 +33,16 @@ Page({
     wx.stopPullDownRefresh();
   },
 
+  onChooseAvatar: function(e) {
+    var avatarUrl = e.detail.avatarUrl;
+    if (!avatarUrl) return;
+    wx.setStorageSync(app.globalData.avatarKey, avatarUrl);
+    app.globalData.avatarUrl = avatarUrl;
+    this.setData({
+      avatarUrl: avatarUrl
+    });
+  },
+
   openSettingPage: function() {
     wx.openSetting({
       success(res) {

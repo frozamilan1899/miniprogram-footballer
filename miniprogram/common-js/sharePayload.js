@@ -1,0 +1,85 @@
+// 转发活动分享载荷编解码：本地单机版用 URL 快照承载只读信息，接云后优先按 id 读云端
+function clamp(value, max) {
+  var str = String(value === undefined || value === null ? '' : value);
+  return str.length > max ? str.slice(0, max) : str;
+}
+
+function buildShareQuery(activity, note) {
+  var parts = [];
+  function add(key, value) {
+    if (value === undefined || value === null || value === '') return;
+    parts.push(key + '=' + encodeURIComponent(String(value)));
+  }
+  var location = activity.location || {};
+  add('id', activity._id);
+  add('s', clamp(activity.subject, 30));
+  add('t', activity.time);
+  add('d', clamp(activity.duration, 8));
+  add('n', clamp(location.name, 20));
+  add('a', clamp(location.address, 30));
+  add('c', (activity.signUpList || []).length);
+  add('e', activity.expectedCount || 0);
+  add('r', clamp(note, 20));
+  return parts.join('&');
+}
+
+function parseShareQuery(options) {
+  var opts = options || {};
+  function read(key) {
+    var raw = opts[key];
+    if (raw === undefined || raw === null || raw === '') return '';
+    try {
+      return decodeURIComponent(String(raw));
+    } catch (e) {
+      return String(raw);
+    }
+  }
+  var subject = read('s');
+  var time = Number(read('t'));
+  if (!subject || !time || isNaN(time)) {
+    return null;
+  }
+  return {
+    id: read('id'),
+    subject: subject,
+    time: time,
+    duration: read('d') || '120',
+    locationName: read('n') || '待定场地',
+    locationAddress: read('a'),
+    signUpCount: Math.max(0, parseInt(read('c'), 10) || 0),
+    expectedCount: Math.max(0, parseInt(read('e'), 10) || 0),
+    note: read('r')
+  };
+}
+
+function buildShareTitle(activity) {
+  var subject = clamp(activity.subject || '足球活动', 18);
+  var showTime = String(activity.showTime || '');
+  var timePart = showTime.length >= 16 ? showTime.slice(5, 16) : showTime;
+  var place = clamp((activity.location && activity.location.name) || '', 12);
+  var tail = [timePart, place].filter(Boolean).join(' · ');
+  return '咱们球场见 · ' + subject + (tail ? '｜' + tail : '');
+}
+
+function formatTime(time) {
+  var d = new Date(time);
+  function pad(n) {
+    return n < 10 ? '0' + n : String(n);
+  }
+  var dateStr = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  var clock = pad(d.getHours()) + ':' + pad(d.getMinutes());
+  var weekNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  return {
+    dateBadge: pad(d.getMonth() + 1) + '/' + pad(d.getDate()),
+    weekDay: weekNames[d.getDay()],
+    shortTime: clock,
+    showTime: dateStr + ' ' + clock
+  };
+}
+
+module.exports = {
+  buildShareQuery: buildShareQuery,
+  parseShareQuery: parseShareQuery,
+  buildShareTitle: buildShareTitle,
+  formatTime: formatTime
+};

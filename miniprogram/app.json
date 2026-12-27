@@ -5,7 +5,8 @@
     "pages/location/location",
     "pages/mine/mine",
     "pages/note/note",
-    "pages/nearby/nearby"
+    "pages/nearby/nearby",
+    "pages/invite/invite"
   ],
   "window": {
     "backgroundColor": "#F6F6F6",
@@ -26,7 +27,7 @@
   },
   "tabBar": {
     "color": "#8A8A8A",
-    "selectedColor": "#333",
+    "selectedColor": "#07C160",
     "backgroundColor": "#FAFAFA",
     "position": "bottom",
     "borderStyle": "white",

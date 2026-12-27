@@ -1,0 +1,53 @@
+<view class="container">
+  <view class="page-body">
+    <view wx:if="{{invalid}}" class="invalid-state">
+      <view class="invalid-state__icon"></view>
+      <view class="invalid-state__title">该邀请已失效</view>
+      <view class="invalid-state__desc">邀请信息可能已过期或不完整，请向好友确认</view>
+      <view class="invalid-state__btn" bindtap="goHome">返回首页</view>
+    </view>
+
+    <block wx:else>
+      <view class="invite-card">
+        <view class="invite-card__header">
+          <text class="invite-card__dot">● 好友邀请你踢球</text>
+          <text class="invite-card__from">来自分享卡片快照</text>
+        </view>
+        <view class="invite-card__body">
+          <view class="invite-date {{expired ? 'invite-date--muted' : ''}}">
+            <text class="invite-date__day">{{dateBadge}}</text>
+            <text class="invite-date__week">{{weekDay}}</text>
+          </view>
+          <view class="invite-main">
+            <view class="invite-main__top">
+              <text class="invite-main__title">{{subject}}</text>
+              <text class="invite-status {{expired ? 'invite-status--muted' : ''}}">{{statusText}}</text>
+            </view>
+            <view class="invite-main__primary">{{shortTime}} · {{locationName}}</view>
+            <view class="invite-main__secondary">{{duration}}分钟 · 报名 {{signUpCount}} 人 · 希望 {{expectedCount}} 人</view>
+          </view>
+        </view>
+        <view class="invite-card__foot">
+          <view class="invite-progress" wx:if="{{expectedCount > 0}}">
+            <view class="invite-progress__track">
+              <view class="invite-progress__fill" style="width: {{progressPercent}}%;"></view>
+            </view>
+            <text class="invite-progress__text">报名 {{signUpCount}}/{{expectedCount}} 人</text>
+          </view>
+          <view class="invite-note" wx:if="{{note}}">发起人备注：{{note}}</view>
+        </view>
+      </view>
+
+      <view class="info-card">
+        <view class="info-card__title">关于这条邀请</view>
+        <view class="info-card__desc">当前为本地单机版，邀请内容来自分享卡片快照，暂不支持在线报名；接入云环境后可查看实时名单。</view>
+      </view>
+
+      <van-divider contentPosition="center">因为足球，所以美丽</van-divider>
+    </block>
+
+    <view class="bottom-bar">
+      <view class="bottom-bar__btn" bindtap="goHome">进入咱们球场见</view>
+    </view>
+  </view>
+</view>

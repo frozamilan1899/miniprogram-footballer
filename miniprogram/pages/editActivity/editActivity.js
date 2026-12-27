@@ -3,6 +3,7 @@ var util = require('../../common-js/util.js');
 const db = app.globalData.db || {};
 const _ = db.command || {};
 var localActivities = require('../../common-js/localActivities.js');
+var sharePayload = require('../../common-js/sharePayload.js');
 
 import Notify from '../../miniprogram_npm/@vant/weapp/notify/notify';
 import Dialog from '../../miniprogram_npm/@vant/weapp/dialog/dialog';
@@ -15,7 +16,9 @@ Page({
       subject: "",
       time: "",
       showTime: "",
-      duration: "90",
+      duration: "120",
+      expectedCount: 0,
+      expectedCountInput: '',
       signUpList: [],
       askForLeaveList: [],
       location: {
@@ -156,21 +159,13 @@ Page({
   },
 
   onShareAppMessage: function(option) {
-    console.log(option);
-    this.drawShareImage();
-    var shareTitle = "「咱们球场见」踢球啦！";
-    var sharePath = "/pages/editActivity/editActivity?id=" + this.data.activityId;
+    var activity = this.data.activityInfo;
+    var query = sharePayload.buildShareQuery(activity, wx.getStorageSync(app.globalData.noteKey) || '');
     return {
-      title: shareTitle,
-      imageUrl: this.data.sharePicUrl,
-      path: sharePath,
-      success: function(res) {
-        console.log(res);
-      },
-      fail: function(res) {
-        console.log(res);
-      }
-    }
+      title: sharePayload.buildShareTitle(activity),
+      imageUrl: '../../images/playground.png',
+      path: '/pages/invite/invite?' + query
+    };
   },
 
   queryDataFromCloud: function() {
@@ -237,6 +232,14 @@ Page({
     }
   },
 
+  guardEditable: function() {
+    if (this.data.expired) {
+      this.notify('warning', '活动已结束，不能修改');
+      return false;
+    }
+    return true;
+  },
+
   adjustUIItems: function(_this) {
     // 检查本场活动是否为自己发布的活动
     if (_this.data.activityInfo._openid != app.globalData.openid) {
@@ -273,9 +276,11 @@ Page({
     _this.data.markers = markers;
     console.log(_this.data.activityInfo);
     _this.deleteNoneElementsInArray(_this);
+    var expected = _this.data.activityInfo.expectedCount;
     _this.setData({
       activityInfo: _this.data.activityInfo,
-      markers: _this.data.markers
+      markers: _this.data.markers,
+      expectedCountInput: (expected > 0) ? String(expected) : ''
     });
   },
 
@@ -296,7 +301,8 @@ Page({
   },
 
   setSubjectInput: function(event) {
-    var inputStr = event.detail;
+    if (!this.guardEditable()) return;
+    var inputStr = (event.detail && event.detail.value !== undefined) ? event.detail.value : event.detail;
     if (inputStr && inputStr.length > 0) {
       this.data.activityInfo.subject = util.trim(inputStr);
     } else {
@@ -305,7 +311,8 @@ Page({
   },
 
   setSUInput: function(event) {
-    var inputStr = event.detail;
+    if (!this.guardEditable()) return;
+    var inputStr = (event.detail && event.detail.value !== undefined) ? event.detail.value : event.detail;
     this.data.signUpMap = {
       content: (inputStr && inputStr.length > 0) ? util.trim(inputStr) : '',
       close: true
@@ -313,7 +320,8 @@ Page({
   },
 
   setAFLInput: function(event) {
-    var inputStr = event.detail;
+    if (!this.guardEditable()) return;
+    var inputStr = (event.detail && event.detail.value !== undefined) ? event.detail.value : event.detail;
     this.data.askForLeaveMap = {
       content: (inputStr && inputStr.length > 0) ? util.trim(inputStr) : '',
       close: true
@@ -365,6 +373,7 @@ Page({
   },
 
   submitActivityInfo: function() {
+    if (!this.guardEditable()) return;
     // 活动信息发布或者追加
     if (this.checkRequiredItem()) {
       return;
@@ -380,6 +389,9 @@ Page({
   addNewActivity: function() {
     // 发布新的活动
     console.log("add activity info");
+    if (!this.commitExpectedCount()) {
+      return;
+    }
     // 添加这场活动关联的openid
     if (-1 == this.data.activityInfo.referredOpenIds.indexOf(app.globalData.openid)) {
       this.data.activityInfo.referredOpenIds.push(app.globalData.openid);
@@ -416,6 +428,7 @@ Page({
   },
 
   updateActivityInfo: function(e) {
+    if (!this.guardEditable()) return;
     // 带事件参数的入口来自报名/请假输入框与名称备注快捷填入
     var tagId = e && e.target ? e.target.id : (e && e.currentTarget ? e.currentTarget.id : '');
     if ('signUp' === tagId || 'askForLeave' === tagId) {
@@ -431,6 +444,9 @@ Page({
       return;
     }
     // 更新活动基本信息并保存到本地
+    if (!this.commitExpectedCount()) {
+      return;
+    }
     if (-1 == this.data.activityInfo.referredOpenIds.indexOf(app.globalData.openid)) {
       this.data.activityInfo.referredOpenIds.push(app.globalData.openid);
     }
@@ -454,6 +470,7 @@ Page({
 
   // 本地参与名单/请假名单：按姓名去重，写入本地活动
   addLocalName: function(tagId) {
+    if (!this.guardEditable()) return;
     var isSignUp = ('signUp' === tagId);
     var map = isSignUp ? this.data.signUpMap : this.data.askForLeaveMap;
     var name = (map && map.content || '').trim();
@@ -535,6 +552,7 @@ Page({
 
   // 点击报名或者请假标签的删除按钮后触发
   onTagClose: function (e) {
+    if (!this.guardEditable()) return;
     console.log(e);
     var that = this;
     Dialog.confirm({
@@ -689,6 +707,7 @@ Page({
   },
 
   toLocationPage: function() {
+    if (!this.guardEditable()) return;
     this.data.pendingLocationFromPicker = true;
     var page_url = '/pages/location/location?from=editActivity';
     wx.navigateTo({
@@ -716,6 +735,7 @@ Page({
   },
 
   onTimePickerConfirm: function(event) {
+    if (!this.guardEditable()) return;
     this.setData({
       showTimePickerFlag: false
     });
@@ -745,7 +765,38 @@ Page({
     });
   },
 
+  onExpectedCountInput: function(event) {
+    if (!this.guardEditable()) return;
+    // 输入过程只更新独立字符串字段，不回填、不重置、不改动 activityInfo
+    this.setData({
+      expectedCountInput: event.detail.value
+    });
+  },
+
+  // 保存时校验并写入非负整数（空则 0）
+  commitExpectedCount: function() {
+    var raw = (this.data.expectedCountInput || '').trim();
+    if ('' === raw) {
+      this.data.activityInfo.expectedCount = 0;
+      this.setData({ expectedCountInput: '' });
+      return true;
+    }
+    if (!/^\d+$/.test(raw)) {
+      this.notify('warning', '参与人数需为非负整数');
+      return false;
+    }
+    var count = parseInt(raw, 10);
+    if (count > 100) {
+      this.notify('warning', '参与人数最多 100 人');
+      return false;
+    }
+    this.data.activityInfo.expectedCount = count;
+    this.setData({ expectedCountInput: (count > 0) ? String(count) : '' });
+    return true;
+  },
+
   onDurationPickerConfirm: function(event) {
+    if (!this.guardEditable()) return;
     this.setData({
       showDurationPickerFlag: false
     });
@@ -962,6 +1013,7 @@ Page({
   },
 
   inputNameNote: function (e) {
+    if (!this.guardEditable()) return;
     if (this.data.nameNote.length === 0) {
       // 提示用户去设置名称备注
       var that = this;

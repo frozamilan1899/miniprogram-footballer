@@ -92,6 +92,13 @@ Page({
     }).sort(function (a, b) {
       return a.time - b.time;
     });
+    allActivities.forEach(function (activity) {
+      var expected = activity.expectedCount || 0;
+      var signed = (activity.signUpList || []).length;
+      activity.progressPercent = expected > 0
+        ? Math.min(100, Math.round(signed / expected * 100))
+        : 0;
+    });
     _this.data.allActivities = allActivities;
     _this.createMiddleData(_this);
     _this.filterActivities(_this);

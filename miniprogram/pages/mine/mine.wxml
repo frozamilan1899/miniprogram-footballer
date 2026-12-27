@@ -1,7 +1,9 @@
 <view class="container">
   <view class="page-body">
     <view class="userInfo">
-      <image class="userAvatar" src="{{avatarUrl}}"></image>
+      <button class="avatar-btn" open-type="chooseAvatar" bind:chooseavatar="onChooseAvatar">
+        <image class="userAvatar" src="{{avatarUrl}}"></image>
+      </button>
       <view class="userNickName">
         <view> {{nameNote}} </view>
       </view>

@@ -13,16 +13,16 @@ Page({
     avatarDbName: "avatars",
     openid: '',
     activities: [],
+    activeCount: 0,
     dataLoaded: false,
-    avatarUrl: ''
+    avatarUrl: '',
+    nameNote: ''
   },
 
   onLoad: function (options) {
     console.log('activity page onLoad');
-    // 显示胶囊按键里的“转发”按钮
-    wx.showShareMenu({
-      withShareTicket: true
-    });
+    // D2：首页胶囊收敛，只从具体活动页转发
+    wx.hideShareMenu({});
 
     if (app.globalData.openid != null && app.globalData.openid != '') {
       this.data.openid = app.globalData.openid;
@@ -67,15 +67,33 @@ Page({
     _this.queryAvatarUrl(_this);
     var activities = localActivities.getLocalActivities();
     var currentTime = new Date().getTime();
+    var weekNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+    var activeCount = 0;
     for (let i = 0; i < activities.length; i++) {
-      if (currentTime > activities[i].time) {
-        activities[i].expired = true;
+      activities[i].expired = currentTime > activities[i].time;
+      if (!activities[i].expired) {
+        activeCount++;
       }
+      var showParts = (activities[i].showTime || '').split(' ');
+      var dateParts = (showParts[0] || '').split('-');
+      activities[i].dateBadge = dateParts.length === 3
+        ? parseInt(dateParts[1], 10) + '/' + parseInt(dateParts[2], 10)
+        : (showParts[0] || '');
+      activities[i].shortTime = showParts[1] || '';
+      var activityDate = activities[i].time ? new Date(activities[i].time) : null;
+      activities[i].weekDay = activityDate ? weekNames[activityDate.getDay()] : '';
+      activities[i].statusText = activities[i].expired ? '已结束' : '报名中';
+      var expected = activities[i].expectedCount || 0;
+      var signed = (activities[i].signUpList || []).length;
+      activities[i].progressPercent = expected > 0
+        ? Math.min(100, Math.round(signed / expected * 100))
+        : 0;
     }
     _this.data.activities = activities;
     _this.data.dataLoaded = true;
     _this.setData({
       activities: activities,
+      activeCount: activeCount,
       dataLoaded: true
     });
     wx.stopPullDownRefresh();
@@ -109,8 +127,10 @@ Page({
     if (0 == _this.data.openid.length) return;
     _this.data.avatarUrl = wx.getStorageSync(app.globalData.avatarKey) || app.globalData.avatarUrl;
     app.globalData.avatarUrl = _this.data.avatarUrl;
+    _this.data.nameNote = wx.getStorageSync(app.globalData.noteKey) || '点击头像更换';
     _this.setData({
-      avatarUrl: _this.data.avatarUrl
+      avatarUrl: _this.data.avatarUrl,
+      nameNote: _this.data.nameNote
     });
   },
 
