@@ -1,7 +1,5 @@
 const app = getApp();
 var util = require('../../common-js/util.js');
-const db = app.globalData.db || {};
-const _ = db.command || {};
 var localActivities = require('../../common-js/localActivities.js');
 var cloudActivities = require('../../common-js/cloudActivities.js');
 var localSettings = require('../../common-js/localSettings.js');
@@ -532,27 +530,6 @@ Page({
       that.refreshListPage();
     }).catch(function (err) {
       that.notify('warning', '操作失败：' + (err && err.message ? err.message : '请重试'));
-    });
-  },
-
-  // 更新自己发布的活动可以使用数据库更新方式
-  updateActivityInfoViaDB: function(_this, successCallback, completeCallback) {
-    console.log("db update");
-    _this.data.activityInfo.updateTime = new Date().getTime();
-    db.collection(_this.data.dbName).doc(_this.data.activityId).update({
-      data: {
-        subject: _this.data.activityInfo.subject,
-        time: _this.data.activityInfo.time,
-        showTime: _this.data.activityInfo.showTime,
-        duration: _this.data.activityInfo.duration,
-        location: _this.data.activityInfo.location,
-        askForLeaveList: _.set(_this.data.activityInfo.askForLeaveList),
-        signUpList: _.set(_this.data.activityInfo.signUpList),
-        updateTime: _this.data.activityInfo.updateTime,
-        referredOpenIds: _.set(_this.data.activityInfo.referredOpenIds)
-      },
-      success: successCallback(),
-      complete: completeCallback()
     });
   },
 
