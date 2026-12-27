@@ -78,7 +78,7 @@ Page({
   showAbout: function () {
     wx.showModal({
       title: '关于咱们球场见',
-      content: '咱们球场见 v' + cloudConfig.appVersion + '\n面向足球群的约球与足迹记录工具。\n活动、报名名单与个人设置按微信身份云端同步，换设备登录自动恢复；头像保存在当前设备。',
+      content: '咱们球场见 v' + cloudConfig.appVersion + '\n面向足球群的约球与足迹记录工具：发起比赛、在线报名请假、查看附近球局与活动通知，记录自己的足球足迹。',
       confirmColor: '#07C160',
       showCancel: false
     });
