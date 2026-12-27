@@ -1,5 +1,6 @@
 const app = getApp();
 const localSettings = require('../../common-js/localSettings.js');
+const cloudActivities = require('../../common-js/cloudActivities.js');
 
 Page({
   data: {
@@ -47,9 +48,31 @@ Page({
       confirmColor: '#07C160',
       success: function (res) {
         if (!res.confirm) return;
-        const removed = localSettings.clearExpiredActivities();
-        that.refreshStats();
-        wx.showToast({ title: '已清理 ' + removed + ' 场', icon: 'success' });
+        if (cloudActivities.isCloudReady()) {
+          const now = Date.now();
+          const ids = cloudActivities.readCache()
+            .filter(function (a) { return a.time && a.time < now; })
+            .map(function (a) { return a._id; });
+          let chain = Promise.resolve(0);
+          ids.forEach(function (id) {
+            chain = chain.then(function (count) {
+              return cloudActivities.remove(id).then(function () { return count + 1; })
+                .catch(function () { return count; });
+            });
+          });
+          chain.then(function (removed) {
+            return cloudActivities.syncToCache().then(function () { return removed; });
+          }).then(function (removed) {
+            that.refreshStats();
+            wx.showToast({ title: '已清理 ' + removed + ' 场', icon: 'success' });
+          }).catch(function () {
+            wx.showToast({ title: '清理失败，请重试', icon: 'none' });
+          });
+        } else {
+          const removed = localSettings.clearExpiredActivities();
+          that.refreshStats();
+          wx.showToast({ title: '已清理 ' + removed + ' 场', icon: 'success' });
+        }
       }
     });
   },

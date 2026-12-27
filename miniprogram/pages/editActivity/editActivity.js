@@ -3,6 +3,7 @@ var util = require('../../common-js/util.js');
 const db = app.globalData.db || {};
 const _ = db.command || {};
 var localActivities = require('../../common-js/localActivities.js');
+var cloudActivities = require('../../common-js/cloudActivities.js');
 var localSettings = require('../../common-js/localSettings.js');
 var sharePayload = require('../../common-js/sharePayload.js');
 
@@ -413,20 +414,25 @@ Page({
     }
     this.data.activityInfo.updateTime = new Date().getTime();
     var that = this;
-    var saved = localActivities.saveLocalActivity(this.data.activityInfo);
-    this.data.activityInfo = saved;
-    this.data.activityId = saved._id;
-    that.deleteNoneElementsInArray(that);
-    that.setData({
-      activityInfo: that.data.activityInfo,
-      activityId: that.data.activityId
+    var task = cloudActivities.isCloudReady()
+      ? cloudActivities.create(this.data.activityInfo)
+      : Promise.resolve(localActivities.saveLocalActivity(this.data.activityInfo));
+    task.then(function (saved) {
+      that.data.activityInfo = saved;
+      that.data.activityId = saved._id;
+      that.deleteNoneElementsInArray(that);
+      that.setData({
+        activityInfo: that.data.activityInfo,
+        activityId: that.data.activityId
+      });
+      that.resetSUMap(that);
+      that.resetAFLMap(that);
+      that.notify('success', '发布活动成功');
+      that.refreshListPage();
+      that.delayToHomePage(that);
+    }).catch(function (err) {
+      that.notify('warning', '发布失败：' + (err && err.message ? err.message : '请重试'));
     });
-    that.resetSUMap(that);
-    that.resetAFLMap(that);
-    that.notify("success", "发布活动成功（已保存到本地）");
-    // 刷新list页面数据
-    that.refreshListPage();
-    this.delayToHomePage(this);
   },
 
   delayToHomePage: function(_this) {
@@ -459,20 +465,25 @@ Page({
     }
     var _this = this;
     this.data.activityInfo.updateTime = new Date().getTime();
-    var saved = localActivities.saveLocalActivity(this.data.activityInfo);
-    this.data.activityInfo = saved;
-    this.data.activityId = saved._id;
-    _this.deleteNoneElementsInArray(_this);
-    _this.setData({
-      activityInfo: _this.data.activityInfo,
-      activityId: _this.data.activityId
+    var task = cloudActivities.isCloudReady()
+      ? cloudActivities.update(this.data.activityInfo)
+      : Promise.resolve(localActivities.saveLocalActivity(this.data.activityInfo));
+    task.then(function (saved) {
+      _this.data.activityInfo = saved;
+      _this.data.activityId = saved._id;
+      _this.deleteNoneElementsInArray(_this);
+      _this.setData({
+        activityInfo: _this.data.activityInfo,
+        activityId: _this.data.activityId
+      });
+      _this.resetSUMap(_this);
+      _this.resetAFLMap(_this);
+      _this.notify('success', '活动已保存');
+      _this.refreshListPage();
+      _this.delayToHomePage(_this);
+    }).catch(function (err) {
+      _this.notify('warning', '保存失败：' + (err && err.message ? err.message : '请重试'));
     });
-    _this.resetSUMap(_this);
-    _this.resetAFLMap(_this);
-    _this.notify('success', '活动已保存到本地');
-    // 刷新list页面数据
-    _this.refreshListPage();
-    this.delayToHomePage(this);
   },
 
   // 本地参与名单/请假名单：按姓名去重，写入本地活动
@@ -494,27 +505,39 @@ Page({
         return;
       }
     }
-    list.push({ content: name, close: true });
-    this.data.activityInfo[listKey] = list;
-    this.data.activityInfo[otherKey] = (this.data.activityInfo[otherKey] || []).filter(function (item) {
-      return !item || item.content !== name;
-    });
-    if (-1 == this.data.activityInfo.referredOpenIds.indexOf(app.globalData.openid)) {
-      this.data.activityInfo.referredOpenIds.push(app.globalData.openid);
+    var that = this;
+    var task;
+    if (cloudActivities.isCloudReady()) {
+      task = isSignUp
+        ? cloudActivities.signUp(this.data.activityId, name)
+        : cloudActivities.askForLeave(this.data.activityId, name);
+    } else {
+      list.push({ content: name, close: true });
+      this.data.activityInfo[listKey] = list;
+      this.data.activityInfo[otherKey] = (this.data.activityInfo[otherKey] || []).filter(function (item) {
+        return !item || item.content !== name;
+      });
+      if (-1 == this.data.activityInfo.referredOpenIds.indexOf(app.globalData.openid)) {
+        this.data.activityInfo.referredOpenIds.push(app.globalData.openid);
+      }
+      this.data.activityInfo.updateTime = new Date().getTime();
+      task = Promise.resolve(localActivities.saveLocalActivity(this.data.activityInfo));
     }
-    this.data.activityInfo.updateTime = new Date().getTime();
-    var saved = localActivities.saveLocalActivity(this.data.activityInfo);
-    this.data.activityInfo = saved;
-    this.data.activityId = saved._id;
-    this.deleteNoneElementsInArray(this);
-    this.setData({
-      activityInfo: this.data.activityInfo,
-      activityId: this.data.activityId
+    task.then(function (saved) {
+      that.data.activityInfo = saved;
+      that.data.activityId = saved._id;
+      that.deleteNoneElementsInArray(that);
+      that.setData({
+        activityInfo: that.data.activityInfo,
+        activityId: that.data.activityId
+      });
+      that.resetSUMap(that);
+      that.resetAFLMap(that);
+      that.notify('success', name + (isSignUp ? '已加入报名名单' : '已加入请假名单'));
+      that.refreshListPage();
+    }).catch(function (err) {
+      that.notify('warning', '操作失败：' + (err && err.message ? err.message : '请重试'));
     });
-    this.resetSUMap(this);
-    this.resetAFLMap(this);
-    this.notify('success', name + (isSignUp ? '已加入报名名单' : '已加入请假名单'));
-    this.refreshListPage();
   },
 
   // 更新自己发布的活动可以使用数据库更新方式
@@ -573,19 +596,36 @@ Page({
       var tagDeleteTip = ('signUp-tag' === tagId) ? '取消报名' : '取消请假';
       var list = that.data.activityInfo[listKey] || [];
       if (dataIndex >= 0 && dataIndex < list.length) {
-        list.splice(dataIndex, 1);
-        that.data.activityInfo[listKey] = list;
-        that.data.activityInfo.updateTime = new Date().getTime();
-        var saved = localActivities.saveLocalActivity(that.data.activityInfo);
-        that.data.activityInfo = saved;
-        that.data.activityId = saved._id;
-        that.deleteNoneElementsInArray(that);
-        that.setData({
-          activityInfo: that.data.activityInfo,
-          activityId: that.data.activityId
+        var member = list[dataIndex];
+        var task;
+        if (cloudActivities.isCloudReady()) {
+          if (member && member.openid) {
+            task = cloudActivities.removeMember(that.data.activityId, member.openid);
+          } else {
+            list.splice(dataIndex, 1);
+            that.data.activityInfo[listKey] = list;
+            that.data.activityInfo.updateTime = new Date().getTime();
+            task = cloudActivities.update(that.data.activityInfo);
+          }
+        } else {
+          list.splice(dataIndex, 1);
+          that.data.activityInfo[listKey] = list;
+          that.data.activityInfo.updateTime = new Date().getTime();
+          task = Promise.resolve(localActivities.saveLocalActivity(that.data.activityInfo));
+        }
+        task.then(function (saved) {
+          that.data.activityInfo = saved;
+          that.data.activityId = saved._id;
+          that.deleteNoneElementsInArray(that);
+          that.setData({
+            activityInfo: that.data.activityInfo,
+            activityId: that.data.activityId
+          });
+          that.notify('success', tagDeleteTip + '成功');
+          that.refreshListPage();
+        }).catch(function (err) {
+          that.notify('warning', tagDeleteTip + '失败：' + (err && err.message ? err.message : '请重试'));
         });
-        that.notify('success', tagDeleteTip + '成功');
-        that.refreshListPage();
       }
     }).catch(() => {
       // on cancel

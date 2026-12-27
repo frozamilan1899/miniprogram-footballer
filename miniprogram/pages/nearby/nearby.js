@@ -4,6 +4,7 @@ const _ = db.command || {};
 
 var util = require('../../common-js/util.js');
 var localActivities = require('../../common-js/localActivities.js');
+var cloudActivities = require('../../common-js/cloudActivities.js');
 
 Page({
 
@@ -72,7 +73,17 @@ Page({
   },
 
   onShow: function() {
-    this.queryAllActivities(this);
+    var that = this;
+    if (cloudActivities.isCloudReady()) {
+      cloudActivities.syncToCache().then(function () {
+        that.queryAllActivities(that);
+      }).catch(function (err) {
+        console.warn('sync cloud activities failed:', err);
+        that.queryAllActivities(that);
+      });
+    } else {
+      this.queryAllActivities(this);
+    }
   },
 
   onUnload: function() {
@@ -83,7 +94,20 @@ Page({
 
   onPullDownRefresh: function() {
     console.log("nearby->onPullDownRefresh");
-    this.queryAllActivities(this);
+    var that = this;
+    if (cloudActivities.isCloudReady()) {
+      cloudActivities.syncToCache().then(function () {
+        that.queryAllActivities(that);
+        wx.stopPullDownRefresh();
+      }).catch(function (err) {
+        console.warn('sync cloud activities failed:', err);
+        that.queryAllActivities(that);
+        wx.stopPullDownRefresh();
+      });
+    } else {
+      this.queryAllActivities(this);
+      wx.stopPullDownRefresh();
+    }
   },
 
   queryAllActivities: function(_this) {

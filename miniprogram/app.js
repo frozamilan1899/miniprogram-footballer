@@ -90,7 +90,6 @@ App({
           env: cloudConfig.envId,
           traceUser: true
         });
-        this.globalData.cloudReady = true;
         this.fetchCloudOpenId();
       }
     } catch (err) {
@@ -114,12 +113,32 @@ App({
         var openid = res && res.result && res.result.openid;
         if (openid) {
           that.globalData.cloudOpenId = openid;
+          that.globalData.cloudReady = true;
           console.log('cloud openid ready');
+          that.importLocalOnce();
         }
       },
       fail: function (err) {
         console.warn('login cloud function not deployed yet:', err && err.errMsg);
       }
+    });
+  },
+
+  importLocalOnce: function () {
+    var cloudActivities = require('./common-js/cloudActivities.js');
+    cloudActivities.importLocalActivities().then(function (list) {
+      console.log('cloud activities synced:', list.length);
+      var pages = getCurrentPages();
+      for (var i = 0; i < pages.length; i++) {
+        if (pages[i].route === 'pages/activity/activity' && pages[i].onQuery) {
+          pages[i].onQuery(pages[i]);
+        }
+        if (pages[i].route === 'pages/nearby/nearby' && pages[i].queryAllActivities) {
+          pages[i].queryAllActivities(pages[i]);
+        }
+      }
+    }).catch(function (err) {
+      console.warn('import local activities failed:', err);
     });
   },
 

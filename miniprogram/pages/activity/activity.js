@@ -2,6 +2,7 @@ const app = getApp();
 const db = app.globalData.db || {};
 const _ = db.command || {};
 var localActivities = require('../../common-js/localActivities.js');
+var cloudActivities = require('../../common-js/cloudActivities.js');
 
 import Notify from '../../miniprogram_npm/@vant/weapp/notify/notify';
 import Dialog from '../../miniprogram_npm/@vant/weapp/dialog/dialog';
@@ -39,11 +40,32 @@ Page({
   onShow: function() {
     console.log("activity->onShow");
     this.onQuery(this);
+    if (cloudActivities.isCloudReady()) {
+      var that = this;
+      cloudActivities.syncToCache().then(function () {
+        that.onQuery(that);
+      }).catch(function (err) {
+        console.warn('sync cloud activities failed:', err);
+      });
+    }
   },
 
   onPullDownRefresh: function() {
     console.log("activity->onPullDownRefresh");
-    this.onQuery(this);
+    var that = this;
+    if (cloudActivities.isCloudReady()) {
+      cloudActivities.syncToCache().then(function () {
+        that.onQuery(that);
+        wx.stopPullDownRefresh();
+      }).catch(function (err) {
+        console.warn('sync cloud activities failed:', err);
+        that.onQuery(that);
+        wx.stopPullDownRefresh();
+      });
+    } else {
+      this.onQuery(this);
+      wx.stopPullDownRefresh();
+    }
   },
 
   onShareAppMessage: function (option) {
@@ -148,20 +170,24 @@ Page({
     var that = this;
     Dialog.confirm({
       title: '提示',
-      message: '确认删除这条本地活动？删除后无法恢复。',
+      message: '确认删除这条活动？删除后无法恢复。',
       zIndex: 999
     }).then(() => {
       wx.showLoading({
         title: '删除中...',
       });
-      if (localActivities.deleteLocalActivity(activityInfo._id)) {
+      var task = cloudActivities.isCloudReady()
+        ? cloudActivities.remove(activityInfo._id)
+        : Promise.resolve(localActivities.deleteLocalActivity(activityInfo._id));
+      task.then(function () {
         that.onQuery(that);
         that.notify('success', '删除活动成功');
-      } else {
-        that.notify('warning', '删除活动失败');
-      }
-      wx.hideLoading();
-      instance.close();
+      }).catch(function (err) {
+        that.notify('warning', '删除活动失败：' + (err && err.message ? err.message : '请重试'));
+      }).then(function () {
+        wx.hideLoading();
+        instance.close();
+      });
     }).catch(() => {
       // on cancel
       instance.close();

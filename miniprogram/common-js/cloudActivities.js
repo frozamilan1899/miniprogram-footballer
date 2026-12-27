@@ -1,4 +1,17 @@
-// 云端活动数据访问封装：所有读写经 activities 云函数，客户端集合权限为 ADMINWRITE
+// 云端活动数据访问封装：云端为权威数据源，本地缓存仅用于同步读取与离线展示
+const CACHE_KEY = 'footballer_local_activities';
+
+function writeCache(activities) {
+  const list = Array.isArray(activities) ? activities : [];
+  wx.setStorageSync(CACHE_KEY, list);
+  return list;
+}
+
+function readCache() {
+  const list = wx.getStorageSync(CACHE_KEY);
+  return Array.isArray(list) ? list : [];
+}
+
 function call(action, data) {
   const payload = Object.assign({ action: action }, data || {});
   return wx.cloud.callFunction({
@@ -17,37 +30,128 @@ function list() {
   return call('list');
 }
 
+// 从云端拉取全量活动并刷新本地缓存
+function syncToCache() {
+  return list().then(function (activities) {
+    return writeCache(activities);
+  });
+}
+
 function create(activity) {
-  return call('create', activity);
+  return call('create', activity).then(function (saved) {
+    const cache = readCache().filter(function (item) { return item._id !== saved._id; });
+    cache.unshift(saved);
+    writeCache(cache);
+    return saved;
+  });
 }
 
 function update(activity) {
-  return call('update', activity);
+  return call('update', {
+    _id: activity._id,
+    subject: activity.subject,
+    time: activity.time,
+    showTime: activity.showTime,
+    duration: activity.duration,
+    expectedCount: activity.expectedCount,
+    location: activity.location
+  }).then(function (saved) {
+    refreshOne(saved);
+    return saved;
+  });
 }
 
 function remove(id) {
-  return call('remove', { _id: id });
+  return call('remove', { _id: id }).then(function (res) {
+    writeCache(readCache().filter(function (item) { return item._id !== id; }));
+    return res;
+  });
 }
 
 function signUp(id, content) {
-  return call('signUp', { _id: id, content: content });
+  return call('signUp', { _id: id, content: content }).then(function (saved) {
+    refreshOne(saved);
+    return saved;
+  });
 }
 
 function askForLeave(id, content) {
-  return call('askForLeave', { _id: id, content: content });
+  return call('askForLeave', { _id: id, content: content }).then(function (saved) {
+    refreshOne(saved);
+    return saved;
+  });
 }
 
 function removeMember(id, targetOpenId) {
-  return call('removeMember', { _id: id, targetOpenId: targetOpenId });
+  return call('removeMember', { _id: id, targetOpenId: targetOpenId }).then(function (saved) {
+    refreshOne(saved);
+    return saved;
+  });
+}
+
+function refreshOne(saved) {
+  if (!saved || !saved._id) return;
+  const cache = readCache();
+  const index = cache.findIndex(function (item) { return item._id === saved._id; });
+  if (index >= 0) {
+    cache[index] = saved;
+  } else {
+    cache.unshift(saved);
+  }
+  writeCache(cache);
+}
+
+// 把尚未上云的本地活动批量导入云端，并刷新缓存为云端正式 ID
+function importLocalActivities() {
+  const locals = readCache();
+  const pending = locals.filter(function (item) {
+    return item && String(item._id || '').indexOf('local_act_') === 0;
+  });
+  let chain = Promise.resolve();
+  pending.forEach(function (item) {
+    chain = chain.then(function () {
+      const payload = {
+        subject: item.subject,
+        time: item.time,
+        showTime: item.showTime,
+        duration: item.duration,
+        expectedCount: item.expectedCount || 0,
+        location: item.location || {},
+        signUpList: item.signUpList || [],
+        askForLeaveList: item.askForLeaveList || []
+      };
+      return call('create', payload).then(function (saved) {
+        // 用云端记录替换本地旧记录，保留旧 _id 供引用
+        const cache = readCache().filter(function (c) { return c._id !== item._id; });
+        cache.unshift(saved);
+        writeCache(cache);
+        return saved;
+      });
+    });
+  });
+  return chain.then(function () {
+    return syncToCache();
+  });
+}
+
+function isCloudReady() {
+  const app = getApp();
+  return !!(app && app.globalData && app.globalData.cloudReady);
 }
 
 module.exports = {
+  CACHE_KEY: CACHE_KEY,
+  readCache: readCache,
+  writeCache: writeCache,
   call: call,
   list: list,
+  syncToCache: syncToCache,
   create: create,
   update: update,
   remove: remove,
   signUp: signUp,
   askForLeave: askForLeave,
-  removeMember: removeMember
+  removeMember: removeMember,
+  importLocalActivities: importLocalActivities,
+  isCloudReady: isCloudReady
 };
