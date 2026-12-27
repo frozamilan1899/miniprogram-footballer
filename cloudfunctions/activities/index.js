@@ -190,6 +190,53 @@ async function removeMemberAction(event, openid) {
   return ok(Object.assign({}, existing, patch))
 }
 
+async function footprintAction(openid) {
+  const res = await activities.orderBy('time', 'desc').limit(100).get()
+  const now = Date.now()
+  const year = new Date(now).getFullYear()
+  const list = res.data || []
+  let totalJoined = 0
+  let yearJoined = 0
+  let totalLeave = 0
+  const venues = {}
+  const records = []
+
+  list.forEach(function (act) {
+    const signUp = cleanMemberList(act.signUpList)
+    const askForLeave = cleanMemberList(act.askForLeaveList)
+    const joined = signUp.some(function (m) { return m.openid === openid })
+    const asked = askForLeave.some(function (m) { return m.openid === openid })
+    const hosted = act._openid === openid
+    if (!hosted && !joined && !asked) return
+
+    if (joined) {
+      totalJoined++
+      if (act.time && new Date(act.time).getFullYear() === year) yearJoined++
+      const venue = act.location && act.location.name
+      if (venue) venues[venue] = true
+    }
+    if (asked) totalLeave++
+    records.push({
+      _id: act._id,
+      subject: act.subject || '',
+      showTime: act.showTime || '',
+      time: act.time || 0,
+      venue: (act.location && act.location.name) || '',
+      status: joined ? '已报名' : (asked ? '请假' : '我发起'),
+      expired: !!(act.time && act.time <= now)
+    })
+  })
+
+  return ok({
+    totalJoined: totalJoined,
+    yearJoined: yearJoined,
+    totalLeave: totalLeave,
+    venueCount: Object.keys(venues).length,
+    hosted: list.filter(function (a) { return a._openid === openid }).length,
+    records: records.slice(0, 20)
+  })
+}
+
 exports.main = async (event, context) => {
   const wxContext = cloud.getWXContext()
   const openid = wxContext.OPENID
@@ -215,6 +262,8 @@ exports.main = async (event, context) => {
         return await memberAction(event, openid, 'askForLeaveList')
       case 'removeMember':
         return await removeMemberAction(event, openid)
+      case 'myFootprint':
+        return await footprintAction(openid)
       default:
         return fail('未知操作：' + action)
     }

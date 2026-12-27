@@ -1,0 +1,49 @@
+<view class="container">
+  <view class="page-body">
+    <view class="group-title">我的足迹</view>
+    <view class="footprint-card">
+      <view class="footprint-row">
+        <text class="footprint-label">累计参赛</text>
+        <text class="footprint-value">{{stats.totalJoined}} 场</text>
+      </view>
+      <view class="menu-divider"></view>
+      <view class="footprint-row">
+        <text class="footprint-label">今年球局</text>
+        <text class="footprint-value">{{stats.yearJoined}} 场</text>
+      </view>
+      <view class="menu-divider"></view>
+      <view class="footprint-row">
+        <text class="footprint-label">到过球场</text>
+        <text class="footprint-value">{{stats.venueCount}} 个</text>
+      </view>
+      <view class="menu-divider"></view>
+      <view class="footprint-row footprint-row--link" bindtap="generatePoster">
+        <text class="footprint-label">生成足迹海报</text>
+        <text class="footprint-link">看效果 ›</text>
+      </view>
+    </view>
+
+    <block wx:if="{{records.length}}">
+      <view class="group-title">近期足迹</view>
+      <view class="record-card">
+        <view wx:for="{{records}}" wx:key="_id" class="record-item">
+          <view class="record-item__body">
+            <view class="record-item__title">{{item.dateText}} {{item.subject}}</view>
+            <view class="record-item__desc">{{item.venue || '待定场地'}}</view>
+          </view>
+          <text class="record-item__status {{item.status == '请假' ? 'record-item__status--muted' : ''}}">{{item.status}}</text>
+        </view>
+      </view>
+    </block>
+
+    <view wx:else class="empty-tip">还没有参赛记录，去活动页报名吧</view>
+
+    <van-divider contentPosition="center">因为足球，所以美丽</van-divider>
+  </view>
+
+  <canvas id="footprintPoster" type="2d" class="poster-canvas"></canvas>
+
+  <view class="bottom-bar">
+    <view class="bottom-bar__btn" bindtap="generatePoster">生成我的足迹海报</view>
+  </view>
+</view>

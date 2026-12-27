@@ -21,10 +21,19 @@
         <text class="menu-item__arrow">›</text>
       </navigator>
       <view class="menu-divider"></view>
+      <view class="menu-divider"></view>
       <navigator class="menu-item" url="../location/location?from=mine">
         <view class="menu-item__body">
           <view class="menu-item__title">常用位置</view>
           <view class="menu-item__desc">添加常用场地，方便位置选取</view>
+        </view>
+        <text class="menu-item__arrow">›</text>
+      </navigator>
+      <view class="menu-divider"></view>
+      <navigator class="menu-item" url="../footprint/footprint">
+        <view class="menu-item__body">
+          <view class="menu-item__title">我的足迹</view>
+          <view class="menu-item__desc">记录每一次参赛与去过的球场</view>
         </view>
         <text class="menu-item__arrow">›</text>
       </navigator>

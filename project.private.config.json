@@ -1,0 +1,15 @@
+{
+  "condition": {
+    "miniprogram": {
+      "list": [
+        {
+          "name": "邀请页测试",
+          "pathName": "pages/invite/invite",
+          "query": "id=c537fdc06b30d95102049927770f5ddc",
+          "scene": null,
+          "launchMode": "default"
+        }
+      ]
+    }
+  }
+}
