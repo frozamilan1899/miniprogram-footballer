@@ -118,9 +118,7 @@ Page({
     if (this.data.publishNewActivity) {
       wx.hideShareMenu({});
     } else {
-      wx.showShareMenu({
-        withShareTicket: true
-      });
+      wx.showShareMenu({});
     }
 
     // 获取名称备注
@@ -183,10 +181,13 @@ Page({
 
   onShareAppMessage: function(option) {
     var activity = this.data.activityInfo;
+    if (!activity || !activity._id) {
+      return { title: '咱们球场见', imageUrl: '/images/playground.jpg', path: '/pages/activity/activity' };
+    }
     var query = sharePayload.buildShareQuery(activity, wx.getStorageSync(app.globalData.noteKey) || '');
     return {
       title: sharePayload.buildShareTitle(activity),
-      imageUrl: '../../images/playground.png',
+      imageUrl: '/images/playground.jpg',
       path: '/pages/invite/invite?' + query
     };
   },

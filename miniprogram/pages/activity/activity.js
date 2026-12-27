@@ -61,23 +61,6 @@ Page({
     });
   },
 
-  onShareAppMessage: function (option) {
-    console.log(option);
-    var shareTitle = "发布足球活动和比赛，精彩\"有\"你！";
-    var sharePath = "/pages/activity/activity";
-    return {
-      title: shareTitle,
-      imageUrl: "../../images/playground.png",
-      path: sharePath,
-      success: function(res) {
-        console.log(res);
-      },
-      fail: function(res) {
-        console.log(res);
-      }
-    }
-  },
-
   onQuery: function(_this) {
     _this.queryAvatarUrl(_this);
     var activities = localActivities.getLocalActivities();
