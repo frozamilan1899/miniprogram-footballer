@@ -155,19 +155,25 @@ Page({
   onSubscribeNotice: function () {
     var that = this;
     if (!this.data.activityId || this.data.publishNewActivity || this.data.expired) return;
+    var progressId = cloudConfig.subscribeTemplates.progress;
+    var cancelId = cloudConfig.subscribeTemplates.cancel;
     wx.requestSubscribeMessage({
-      tmplIds: [cloudConfig.subscribeTemplates.progress],
+      tmplIds: [progressId, cancelId],
       success: function (res) {
-        var tmplId = cloudConfig.subscribeTemplates.progress;
-        if (res && res[tmplId] === 'accept') {
-          cloudActivities.subscribe(that.data.activityId).then(function () {
-            that.notify('success', '已订阅下次报名进展');
-          }).catch(function (err) {
-            that.notify('warning', (err && err.message) || '订阅失败');
-          });
-        } else {
-          that.notify('warning', '未授权订阅，将收不到进展通知');
+        var progress = !!(res && res[progressId] === 'accept');
+        var cancel = !!(res && res[cancelId] === 'accept');
+        if (!progress && !cancel) {
+          that.notify('warning', '未授权订阅，将收不到活动通知');
+          return;
         }
+        cloudActivities.subscribe(that.data.activityId, {
+          progress: progress,
+          cancel: cancel
+        }).then(function () {
+          that.notify('success', '已订阅活动通知');
+        }).catch(function (err) {
+          that.notify('warning', (err && err.message) || '订阅失败');
+        });
       },
       fail: function () {
         that.notify('warning', '订阅消息请求失败');

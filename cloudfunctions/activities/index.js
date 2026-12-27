@@ -73,23 +73,41 @@ async function subscribeAction(event, openid) {
   const existing = await getById(id)
   if (!existing) return fail('活动不存在')
   if (existing.time && existing.time <= Date.now()) return fail('活动已结束，不能订阅')
-  const subs = Array.isArray(existing.subscribedOpenIds) ? existing.subscribedOpenIds : []
-  if (subs.indexOf(openid) === -1) subs.push(openid)
-  await activities.doc(id).update({ data: { subscribedOpenIds: subs } })
-  return ok({ subscribedOpenIds: subs })
+
+  const patch = {}
+  const wantProgress = event.progress !== false
+  const wantCancel = event.cancel !== false
+  if (wantProgress) {
+    const list = Array.isArray(existing.subscribedForProgress) ? existing.subscribedForProgress : []
+    if (list.indexOf(openid) === -1) list.push(openid)
+    patch.subscribedForProgress = list
+  }
+  if (wantCancel) {
+    const list = Array.isArray(existing.subscribedForCancel) ? existing.subscribedForCancel : []
+    if (list.indexOf(openid) === -1) list.push(openid)
+    patch.subscribedForCancel = list
+  }
+  await activities.doc(id).update({ data: patch })
+  return ok(patch)
 }
 
-// 一次授权只下发一条通知；发送后清空已消费的订阅列表，失败不影响主业务
+// 一次授权只下发一条通知；按模板分别消费订阅次数，失败不影响主业务
 async function sendNotifications(existing, kind, detail, excludeOpenid) {
-  const subs = Array.isArray(existing.subscribedOpenIds) ? existing.subscribedOpenIds : []
+  const isCancel = kind === 'cancel'
+  const field = isCancel ? 'subscribedForCancel' : 'subscribedForProgress'
+  // 兼容旧字段：历史 subscribedOpenIds 视为同时订阅了两类通知
+  let subs = Array.isArray(existing[field]) ? existing[field] : null
+  if (!subs && Array.isArray(existing.subscribedOpenIds)) subs = existing.subscribedOpenIds
+  subs = subs || []
   const targets = subs.filter(function (o) { return o && o !== excludeOpenid })
   if (!targets.length) return
 
   // 只消费实际收到通知的人；操作者本人若之前订阅过，保留其次数
   const remain = subs.filter(function (o) { return o && o === excludeOpenid })
-  await activities.doc(existing._id).update({ data: { subscribedOpenIds: remain } })
+  const patch = {}
+  patch[field] = remain
+  await activities.doc(existing._id).update({ data: patch })
 
-  const isCancel = kind === 'cancel'
   const templateId = isCancel ? config.templates.cancel : config.templates.progress
   const subject = String(existing.subject || '').slice(0, 17)
   const position = String((existing.location && existing.location.name) || '待定场地').slice(0, 17)
@@ -144,7 +162,8 @@ async function createAction(event, openid) {
     signUpList: cleanMemberList(event.signUpList),
     askForLeaveList: cleanMemberList(event.askForLeaveList),
     referredOpenIds: [openid],
-    subscribedOpenIds: [],
+    subscribedForProgress: [],
+    subscribedForCancel: [],
     updateTime: now
   }
   const res = await activities.add({ data: record })

@@ -38,8 +38,8 @@ function myFootprint() {
   return call('myFootprint');
 }
 
-function subscribe(id) {
-  return call('subscribe', { _id: id });
+function subscribe(id, options) {
+  return call('subscribe', Object.assign({ _id: id }, options || {}));
 }
 
 // 从云端拉取全量活动并刷新本地缓存

@@ -14,7 +14,7 @@
     </van-popup>
 
     <view wx:if="{{!expired && !publishNewActivity}}" class="notice-bar" bindtap="onSubscribeNotice">
-      <text class="notice-bar__text">订阅报名进展通知</text>
+      <text class="notice-bar__text">订阅活动通知</text>
       <text class="notice-bar__arrow">订阅 ›</text>
     </view>
 
