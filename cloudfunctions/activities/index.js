@@ -1,0 +1,209 @@
+// 活动数据云函数：所有读写经服务端校验 OPENID，客户端集合权限为 ADMINWRITE
+const cloud = require('wx-server-sdk')
+
+cloud.init({
+  env: cloud.DYNAMIC_CURRENT_ENV
+})
+
+const db = cloud.database()
+const activities = db.collection('activities')
+
+function fail(message) {
+  return { ok: false, error: message }
+}
+
+function ok(data) {
+  return { ok: true, data: data }
+}
+
+function cleanNumber(value, fallback) {
+  const num = Number(value)
+  return Number.isFinite(num) ? num : fallback
+}
+
+function cleanCount(value) {
+  const num = parseInt(value, 10)
+  if (!Number.isFinite(num) || num < 0) return 0
+  return Math.min(100, num)
+}
+
+function cleanLocation(raw) {
+  const loc = raw && typeof raw === 'object' ? raw : {}
+  return {
+    longitude: cleanNumber(loc.longitude, 0),
+    latitude: cleanNumber(loc.latitude, 0),
+    name: String(loc.name || '').trim().slice(0, 40),
+    address: String(loc.address || '').trim().slice(0, 80)
+  }
+}
+
+function cleanMemberList(list) {
+  if (!Array.isArray(list)) return []
+  return list.map(function (item) {
+    return {
+      openid: item && item.openid ? String(item.openid) : '',
+      content: String((item && item.content) || '').trim().slice(0, 20),
+      close: !!(item && item.close)
+    }
+  })
+}
+
+async function getById(id) {
+  const res = await activities.doc(id).get()
+  return res.data
+}
+
+async function listAction() {
+  const res = await activities.orderBy('updateTime', 'desc').limit(100).get()
+  return ok(res.data)
+}
+
+async function createAction(event, openid) {
+  const subject = String(event.subject || '').trim().slice(0, 60)
+  const time = cleanNumber(event.time, 0)
+  if (!subject) return fail('请填写活动主题')
+  if (!time) return fail('请选择活动时间')
+
+  const now = Date.now()
+  const record = {
+    _openid: openid,
+    subject: subject,
+    time: time,
+    showTime: String(event.showTime || '').slice(0, 30),
+    duration: String(event.duration || '120').slice(0, 8),
+    expectedCount: cleanCount(event.expectedCount),
+    location: cleanLocation(event.location),
+    signUpList: cleanMemberList(event.signUpList),
+    askForLeaveList: cleanMemberList(event.askForLeaveList),
+    referredOpenIds: [openid],
+    updateTime: now
+  }
+  const res = await activities.add({ data: record })
+  return ok(Object.assign({ _id: res._id }, record))
+}
+
+async function updateAction(event, openid) {
+  const id = String(event._id || '')
+  if (!id) return fail('缺少活动 ID')
+  const existing = await getById(id)
+  if (!existing) return fail('活动不存在')
+  if (existing._openid !== openid) return fail('只有发布者可以修改活动')
+  if (existing.time && existing.time <= Date.now()) return fail('活动已结束，不能修改')
+
+  const patch = { updateTime: Date.now() }
+  if (event.subject !== undefined) {
+    const subject = String(event.subject || '').trim().slice(0, 60)
+    if (!subject) return fail('请填写活动主题')
+    patch.subject = subject
+  }
+  if (event.time !== undefined) {
+    const time = cleanNumber(event.time, 0)
+    if (!time) return fail('请选择活动时间')
+    patch.time = time
+  }
+  if (event.showTime !== undefined) patch.showTime = String(event.showTime || '').slice(0, 30)
+  if (event.duration !== undefined) patch.duration = String(event.duration || '120').slice(0, 8)
+  if (event.expectedCount !== undefined) patch.expectedCount = cleanCount(event.expectedCount)
+  if (event.location !== undefined) patch.location = cleanLocation(event.location)
+  if (event.signUpList !== undefined) patch.signUpList = cleanMemberList(event.signUpList)
+  if (event.askForLeaveList !== undefined) patch.askForLeaveList = cleanMemberList(event.askForLeaveList)
+
+  await activities.doc(id).update({ data: patch })
+  return ok(Object.assign({}, existing, patch))
+}
+
+async function removeAction(event, openid) {
+  const id = String(event._id || '')
+  if (!id) return fail('缺少活动 ID')
+  const existing = await getById(id)
+  if (!existing) return fail('活动不存在')
+  if (existing._openid !== openid) return fail('只有发布者可以删除活动')
+  await activities.doc(id).remove()
+  return ok({ _id: id })
+}
+
+async function memberAction(event, openid, targetField) {
+  const id = String(event._id || '')
+  if (!id) return fail('缺少活动 ID')
+  const existing = await getById(id)
+  if (!existing) return fail('活动不存在')
+  if (existing.time && existing.time <= Date.now()) return fail('活动已结束，不能报名或请假')
+
+  const otherField = targetField === 'signUpList' ? 'askForLeaveList' : 'signUpList'
+  const otherList = cleanMemberList(existing[otherField]).filter(function (m) {
+    return m.openid !== openid
+  })
+  const targetList = cleanMemberList(existing[targetField]).filter(function (m) {
+    return m.openid !== openid
+  })
+  const content = String(event.content || '').trim().slice(0, 20)
+  if (!content) return fail('请填写姓名')
+  targetList.push({ openid: openid, content: content, close: false })
+
+  const referred = Array.isArray(existing.referredOpenIds) ? existing.referredOpenIds : []
+  if (referred.indexOf(openid) === -1) referred.push(openid)
+
+  const patch = {
+    signUpList: targetField === 'signUpList' ? targetList : otherList,
+    askForLeaveList: targetField === 'askForLeaveList' ? targetList : otherList,
+    referredOpenIds: referred,
+    updateTime: Date.now()
+  }
+  await activities.doc(id).update({ data: patch })
+  return ok(Object.assign({}, existing, patch))
+}
+
+async function removeMemberAction(event, openid) {
+  const id = String(event._id || '')
+  const targetOpenId = String(event.targetOpenId || '')
+  if (!id || !targetOpenId) return fail('缺少活动 ID 或成员标识')
+  const existing = await getById(id)
+  if (!existing) return fail('活动不存在')
+  if (existing._openid !== openid && targetOpenId !== openid) {
+    return fail('只有发布者或本人可以移除该成员')
+  }
+  const signUpList = cleanMemberList(existing.signUpList).filter(function (m) {
+    return m.openid !== targetOpenId
+  })
+  const askForLeaveList = cleanMemberList(existing.askForLeaveList).filter(function (m) {
+    return m.openid !== targetOpenId
+  })
+  const patch = {
+    signUpList: signUpList,
+    askForLeaveList: askForLeaveList,
+    updateTime: Date.now()
+  }
+  await activities.doc(id).update({ data: patch })
+  return ok(Object.assign({}, existing, patch))
+}
+
+exports.main = async (event, context) => {
+  const wxContext = cloud.getWXContext()
+  const openid = wxContext.OPENID
+  if (!openid) return fail('无法获取用户身份')
+
+  const action = String(event.action || '')
+  try {
+    switch (action) {
+      case 'list':
+        return await listAction()
+      case 'create':
+        return await createAction(event, openid)
+      case 'update':
+        return await updateAction(event, openid)
+      case 'remove':
+        return await removeAction(event, openid)
+      case 'signUp':
+        return await memberAction(event, openid, 'signUpList')
+      case 'askForLeave':
+        return await memberAction(event, openid, 'askForLeaveList')
+      case 'removeMember':
+        return await removeMemberAction(event, openid)
+      default:
+        return fail('未知操作：' + action)
+    }
+  } catch (err) {
+    console.error('activities cloud function error:', action, err)
+    return fail(err && err.message ? err.message : String(err))
+  }
+}

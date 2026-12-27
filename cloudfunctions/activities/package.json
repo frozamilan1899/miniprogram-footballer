@@ -1,0 +1,9 @@
+{
+  "name": "activities",
+  "version": "1.0.0",
+  "description": "活动数据云函数：列表、发布、编辑、删除、报名与请假",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}
