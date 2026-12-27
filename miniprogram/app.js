@@ -113,10 +113,11 @@ App({
         var openid = res && res.result && res.result.openid;
         if (openid) {
           that.globalData.cloudOpenId = openid;
-          that.globalData.cloudReady = true;
           console.log('cloud openid ready');
-          that.importLocalOnce();
         }
+        // 云函数可调用即视为云端就绪；公开只读的 list 不依赖 openid
+        that.globalData.cloudReady = true;
+        that.importLocalOnce();
       },
       fail: function (err) {
         console.warn('login cloud function not deployed yet:', err && err.errMsg);

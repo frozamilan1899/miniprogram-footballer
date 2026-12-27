@@ -13,7 +13,12 @@ Page({
   },
 
   onShow: function () {
-    this.refreshStats();
+    var that = this;
+    cloudActivities.syncToCache().then(function () {
+      that.refreshStats();
+    }).catch(function () {
+      that.refreshStats();
+    });
   },
 
   refreshStats: function () {

@@ -40,32 +40,25 @@ Page({
   onShow: function() {
     console.log("activity->onShow");
     this.onQuery(this);
-    if (cloudActivities.isCloudReady()) {
-      var that = this;
-      cloudActivities.syncToCache().then(function () {
-        that.onQuery(that);
-      }).catch(function (err) {
-        console.warn('sync cloud activities failed:', err);
-      });
-    }
+    var that = this;
+    cloudActivities.syncToCache().then(function () {
+      that.onQuery(that);
+    }).catch(function (err) {
+      console.warn('sync cloud activities failed:', err);
+    });
   },
 
   onPullDownRefresh: function() {
     console.log("activity->onPullDownRefresh");
     var that = this;
-    if (cloudActivities.isCloudReady()) {
-      cloudActivities.syncToCache().then(function () {
-        that.onQuery(that);
-        wx.stopPullDownRefresh();
-      }).catch(function (err) {
-        console.warn('sync cloud activities failed:', err);
-        that.onQuery(that);
-        wx.stopPullDownRefresh();
-      });
-    } else {
-      this.onQuery(this);
+    cloudActivities.syncToCache().then(function () {
+      that.onQuery(that);
       wx.stopPullDownRefresh();
-    }
+    }).catch(function (err) {
+      console.warn('sync cloud activities failed:', err);
+      that.onQuery(that);
+      wx.stopPullDownRefresh();
+    });
   },
 
   onShareAppMessage: function (option) {

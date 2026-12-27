@@ -74,16 +74,12 @@ Page({
 
   onShow: function() {
     var that = this;
-    if (cloudActivities.isCloudReady()) {
-      cloudActivities.syncToCache().then(function () {
-        that.queryAllActivities(that);
-      }).catch(function (err) {
-        console.warn('sync cloud activities failed:', err);
-        that.queryAllActivities(that);
-      });
-    } else {
-      this.queryAllActivities(this);
-    }
+    cloudActivities.syncToCache().then(function () {
+      that.queryAllActivities(that);
+    }).catch(function (err) {
+      console.warn('sync cloud activities failed:', err);
+      that.queryAllActivities(that);
+    });
   },
 
   onUnload: function() {
@@ -95,19 +91,14 @@ Page({
   onPullDownRefresh: function() {
     console.log("nearby->onPullDownRefresh");
     var that = this;
-    if (cloudActivities.isCloudReady()) {
-      cloudActivities.syncToCache().then(function () {
-        that.queryAllActivities(that);
-        wx.stopPullDownRefresh();
-      }).catch(function (err) {
-        console.warn('sync cloud activities failed:', err);
-        that.queryAllActivities(that);
-        wx.stopPullDownRefresh();
-      });
-    } else {
-      this.queryAllActivities(this);
+    cloudActivities.syncToCache().then(function () {
+      that.queryAllActivities(that);
       wx.stopPullDownRefresh();
-    }
+    }).catch(function (err) {
+      console.warn('sync cloud activities failed:', err);
+      that.queryAllActivities(that);
+      wx.stopPullDownRefresh();
+    });
   },
 
   queryAllActivities: function(_this) {

@@ -188,36 +188,19 @@ Page({
   },
 
   queryDataFromCloud: function() {
-    // 来自分享卡片，从云数据中获取指定id的活动信息
-    wx.showLoading({
-      title: '加载中',
-    });
+    // 从云端读取指定 id 的活动（公开只读）
     var that = this;
-    db.collection(that.data.dbName).where({
-      _id: that.data.activityId
-    }).get({
-      success: res => {
-        if (res.data.length > 0) {
-          that.data.activityInfo = res.data[0];
-          that.checkActivityExpired(that);
-          that.adjustUIItems(that);
-        }
-      },
-      fail: res => {
-        console.log(res);
-        that.notify('warning', '当前活动已被发布者删除');
-      },
-      complete: res => {
-        that.queryAndSetLoacation(that);
-        wx.hideLoading();
-      }
-    });
-
-    // 10秒钟后没有数据返回，关闭loading
-    setTimeout(function() {
+    wx.showLoading({ title: '加载中' });
+    cloudActivities.get(that.data.activityId).then(function (activity) {
+      that.data.activityInfo = activity;
+      that.checkActivityExpired(that);
+      that.adjustUIItems(that);
+      that.queryAndSetLoacation(that);
+    }).catch(function () {
+      that.notify('warning', '活动不存在或已被发布者删除');
+    }).then(function () {
       wx.hideLoading();
-      wx.stopPullDownRefresh();
-    }, 10000);
+    });
   },
 
   queryDataFromCache: function() {
@@ -235,6 +218,7 @@ Page({
     if (!found) {
       // 如果从缓存中未能找到对应的活动，那么从云上查询
       this.queryDataFromCloud();
+      return;
     }
     this.checkActivityExpired(this);
     this.adjustUIItems(this);
