@@ -1,8 +1,8 @@
 <view class="container">
   <view class="page-body">
     <view class="filter-bar">
-      <view class="filter-pill {{option1Value !== 0 ? 'filter-pill--active' : ''}}" bindtap="onDistanceTap">{{distanceLabel}} ⌄</view>
-      <view class="filter-pill {{option2Value !== 'a' ? 'filter-pill--active' : ''}}" bindtap="onTimeTap">{{timeLabel}} ⌄</view>
+      <view class="filter-pill {{option1Value !== 0 ? 'filter-pill--active' : ''}}" bindtap="onDistanceTap">{{distanceLabel}}</view>
+      <view class="filter-pill {{option2Value !== 'a' ? 'filter-pill--active' : ''}}" bindtap="onTimeTap">{{timeLabel}}</view>
     </view>
 
     <view wx:if="{{displayActivities.length}}" class="list-header">

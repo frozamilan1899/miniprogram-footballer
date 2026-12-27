@@ -15,19 +15,36 @@
 
 .filter-pill {
   flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   height: 88rpx;
-  line-height: 88rpx;
   padding: 0 var(--space-md);
   background: #FFFFFF;
   border-radius: var(--radius-sm);
   font-size: 28rpx;
+  line-height: 40rpx;
   color: #191919;
-  text-align: center;
   box-sizing: border-box;
+}
+
+.filter-pill::after {
+  content: '';
+  width: 12rpx;
+  height: 12rpx;
+  margin-left: 12rpx;
+  margin-top: -6rpx;
+  border-right: 2rpx solid #888888;
+  border-bottom: 2rpx solid #888888;
+  transform: rotate(45deg);
 }
 
 .filter-pill--active {
   color: #07C160;
+}
+
+.filter-pill--active::after {
+  border-color: #07C160;
 }
 
 .list-header {
