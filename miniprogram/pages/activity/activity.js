@@ -127,7 +127,7 @@ Page({
     if (0 == _this.data.openid.length) return;
     _this.data.avatarUrl = wx.getStorageSync(app.globalData.avatarKey) || app.globalData.avatarUrl;
     app.globalData.avatarUrl = _this.data.avatarUrl;
-    _this.data.nameNote = wx.getStorageSync(app.globalData.noteKey) || '点击头像更换';
+    _this.data.nameNote = wx.getStorageSync(app.globalData.noteKey) || '';
     _this.setData({
       avatarUrl: _this.data.avatarUrl,
       nameNote: _this.data.nameNote

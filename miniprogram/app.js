@@ -1,8 +1,9 @@
 const defaultAvatarUrl = 'https://mmbiz.qpic.cn/mmbiz/icTdbqWNOwNRna42FI242Lcia07jQodd2FJGIYQfG0LAJGFxM4FbnQP6yfMxBgJ0F3YRqJCJ1aPAK2dQagdusBZg/0'
 const localOpenIdKey = 'footballer_local_openid'
+const cloudConfig = require('./common-js/cloudConfig.js')
 
-// 云环境停用期间的数据库占位实现：保证页面顶部 db.command 可用，
-// 所有数据库调用统一走 fail/complete，避免页面因云环境失效而白屏。
+// 云端尚未接管数据前的数据库占位实现：保证页面顶部 db.command 可用，
+// 所有数据库调用统一走 fail/complete，避免页面白屏；后续迁云时替换为 wx.cloud.database()。
 function createOfflineDb() {
   const command = new Proxy({}, {
     get: function (target, prop) {
@@ -72,14 +73,30 @@ App({
     shared: false,
     needAuthMsg: false,
     defaultAvatarUrl: defaultAvatarUrl,
-    avatarUrl: defaultAvatarUrl
+    avatarUrl: defaultAvatarUrl,
+    cloudEnvId: cloudConfig.envId,
+    cloudReady: false
   },
 
   onLaunch: function (options) {
     console.log('app onLaunch option-----' + JSON.stringify(options));
     this.onJudgeEntryScene(options.scene);
 
-    // 脱离云环境：使用本地稳定标识代替 openid
+    // 初始化新云开发环境；失败时仅记录，不阻断本地单机版运行
+    try {
+      if (wx.cloud && cloudConfig.envId) {
+        wx.cloud.init({
+          env: cloudConfig.envId,
+          traceUser: true
+        });
+        this.globalData.cloudReady = true;
+      }
+    } catch (err) {
+      console.error('cloud init failed:', err);
+      this.globalData.cloudReady = false;
+    }
+
+    // 云端 openid 尚未启用期间，使用本地稳定标识兜底
     this.globalData.openid = getLocalOpenId();
     this.globalData.avatarUrl = wx.getStorageSync(this.globalData.avatarKey) || defaultAvatarUrl;
     if (this.CallbackFn) {
