@@ -6,13 +6,15 @@
     "pages/mine/mine",
     "pages/note/note",
     "pages/nearby/nearby",
-    "pages/invite/invite"
+    "pages/invite/invite",
+    "pages/preferences/preferences",
+    "pages/dataManage/dataManage"
   ],
   "window": {
     "backgroundColor": "#F6F6F6",
     "backgroundTextStyle": "dark",
     "navigationBarBackgroundColor": "#F6F6F6",
-    "navigationBarTitleText": "Footballer",
+    "navigationBarTitleText": "咱们球场见",
     "navigationBarTextStyle": "black"
   },
   "networkTimeout": {

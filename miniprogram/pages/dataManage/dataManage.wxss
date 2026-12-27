@@ -1,0 +1,142 @@
+.page-body {
+  background: #F6F6F6;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding-bottom: 80rpx;
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+
+.group-title {
+  padding: var(--space-md) var(--space-md) var(--space-sm);
+  font-size: 28rpx;
+  line-height: 40rpx;
+  color: #888888;
+}
+
+.stats-card {
+  margin: 0 var(--space-md) var(--space-md);
+  padding: 32rpx 0 24rpx;
+  background: #FFFFFF;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.stats-row {
+  display: flex;
+  align-items: flex-start;
+}
+
+.stats-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.stats-num {
+  font-size: 48rpx;
+  line-height: 60rpx;
+  font-weight: 500;
+  color: #07C160;
+}
+
+.stats-label {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  line-height: 34rpx;
+  color: #888888;
+}
+
+.stats-vline {
+  width: 1rpx;
+  height: 64rpx;
+  margin-top: 4rpx;
+  background: #E5E5E5;
+}
+
+.stats-foot {
+  margin: 24rpx var(--space-md) 0;
+  padding: 16rpx 0 24rpx;
+  border-top: 1rpx solid #E5E5E5;
+  font-size: 24rpx;
+  line-height: 34rpx;
+  color: #888888;
+}
+
+.menu-card {
+  margin: 0 var(--space-md) var(--space-md);
+  background: #FFFFFF;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.menu-card--danger {
+  margin-bottom: 0;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 104rpx;
+  padding: 24rpx var(--space-md);
+  box-sizing: border-box;
+}
+
+.menu-item__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.menu-item__title {
+  font-size: 32rpx;
+  line-height: 46rpx;
+  color: #191919;
+}
+
+.menu-item__title--danger {
+  color: #FA5151;
+}
+
+.menu-item__value {
+  margin-left: var(--space-sm);
+  font-size: 28rpx;
+  line-height: 40rpx;
+  color: #888888;
+  flex-shrink: 0;
+}
+
+.menu-item__value--green {
+  color: #07C160;
+}
+
+.menu-item__arrow {
+  margin-left: var(--space-sm);
+  font-size: 32rpx;
+  line-height: 44rpx;
+  color: #B0B0B0;
+  flex-shrink: 0;
+}
+
+.menu-item__arrow--danger {
+  color: #FA5151;
+}
+
+.menu-divider {
+  height: 1rpx;
+  margin: 0 var(--space-md);
+  background: #E5E5E5;
+}
+
+.card-hint {
+  padding: 16rpx var(--space-md) 24rpx;
+  font-size: 24rpx;
+  line-height: 34rpx;
+  color: #888888;
+}
+
+.card-hint--danger {
+  color: #FA5151;
+}

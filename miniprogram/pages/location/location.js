@@ -26,6 +26,9 @@ Page({
   onLoad: function (options) {
     if ('from' in options) {
       this.data.previousPage = options.from;
+      this.setData({
+        previousPage: options.from
+      });
     }
     this.queryLocationRecord(this);
   },

@@ -2,37 +2,53 @@
   <view class="page-body">
     <van-notify id="van-notify" />
 
-    <van-button type="primary" size="large" bind:click="chooseLocation"> 添加常用位置 </van-button>
-    <view class="manual-btn-wrap">
-      <van-button type="default" size="large" bind:click="toggleManualForm"> 手动填写场地 </van-button>
+    <view class="list-header">
+      <text class="list-header__title">常用场地</text>
+      <text class="list-header__count" wx:if="{{locations.length}}">共 {{locations.length}} 处</text>
     </view>
 
     <view wx:if="{{showManualForm}}" class="manual-form">
       <view class="manual-field">
         <text class="manual-label">场地名称</text>
-        <input class="manual-input" placeholder="请输入场地名称" value="{{manualName}}" bindinput="onManualNameInput" />
+        <input class="manual-input" placeholder="请输入场地名称" placeholder-class="input-placeholder" value="{{manualName}}" bindinput="onManualNameInput" />
       </view>
       <view class="manual-field">
         <text class="manual-label">场地地址</text>
-        <input class="manual-input" placeholder="选填" value="{{manualAddress}}" bindinput="onManualAddressInput" />
+        <input class="manual-input" placeholder="选填" placeholder-class="input-placeholder" value="{{manualAddress}}" bindinput="onManualAddressInput" />
       </view>
       <view class="manual-actions">
-        <van-button type="primary" size="small" bind:click="saveManualLocation">保存</van-button>
-        <van-button type="default" size="small" bind:click="cancelManualForm">取消</van-button>
+        <button class="manual-btn manual-btn--primary" bindtap="saveManualLocation">保存</button>
+        <button class="manual-btn manual-btn--default" bindtap="cancelManualForm">取消</button>
       </view>
     </view>
 
-    <van-cell-group wx:if="{{locations.length}}" title="近期使用过的位置">
-      <van-swipe-cell right-width="{{65}}" wx:for="{{locations}}" wx:key="key" wx:for-item="item" data-index="{{index}}" async-close bind:click="toPreviousPage" bind:close="onCellClose">
-        <van-cell center border clickable icon="location-o" title="场地名称：{{item.location.name}}" use-label-slot="{{true}}">
-          <view slot="label">
-            <view>场地地址：{{item.location.address}}</view>
+    <view wx:if="{{locations.length}}" class="location-list">
+      <van-swipe-cell right-width="{{65}}" wx:for="{{locations}}" wx:key="_id" wx:for-item="item" data-index="{{index}}" async-close bind:click="toPreviousPage" bind:close="onCellClose">
+        <view class="location-card">
+          <view class="location-card__name">{{item.location.name}}</view>
+          <view class="location-card__address">{{item.location.address || '未填写地址'}}</view>
+          <view class="location-card__foot">
+            <text class="location-card__hint">左滑可删除</text>
+            <text class="location-card__action">{{previousPage === 'editActivity' ? '选用 ›' : '查看 ›'}}</text>
           </view>
-        </van-cell>
+        </view>
         <view slot="right" class="van-swipe-cell__right">删除</view>
       </van-swipe-cell>
-    </van-cell-group>
+    </view>
+
+    <view wx:else class="empty-state">
+      <view class="empty-state__icon">
+        <view class="empty-state__inner"></view>
+      </view>
+      <view class="empty-state__title">暂无常用位置</view>
+      <view class="empty-state__desc">添加常用场地，发布活动时一键选用</view>
+    </view>
+
+    <van-divider contentPosition="center">天高任鸟飞，海阔凭鱼跃</van-divider>
   </view>
 
-  <van-divider wx:if="{{!locations.length}}" contentPosition="center">天高任鸟飞，海阔凭鱼跃</van-divider>
+  <view class="bottom-bar">
+    <button class="bottom-btn bottom-btn--primary" bindtap="chooseLocation">地图选点</button>
+    <button class="bottom-btn bottom-btn--secondary" bindtap="toggleManualForm">手动填写</button>
+  </view>
 </view>

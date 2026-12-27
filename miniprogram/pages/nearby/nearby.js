@@ -45,6 +45,8 @@ Page({
     ],
     defaulValue1: 0,
     defaulValue2: 'a',
+    distanceLabel: '所有距离',
+    timeLabel: '所有时间',
     // -----------------------------
     allActivities: [],
     displayActivities: [],
@@ -85,14 +87,17 @@ Page({
   },
 
   queryAllActivities: function(_this) {
-    // 筛选我的本地活动中的未来活动
+    // 附近最多展示过去 3 天内的本地活动，以及未来活动
     var currentTime = (new Date()).getTime();
+    var threeDaysAgo = currentTime - 3 * 24 * 60 * 60 * 1000;
     var allActivities = localActivities.getLocalActivities().filter(function (activity) {
-      return activity.time && activity.time >= currentTime;
+      return activity.time && activity.time >= threeDaysAgo;
     }).sort(function (a, b) {
       return a.time - b.time;
     });
     allActivities.forEach(function (activity) {
+      activity.expired = currentTime > activity.time;
+      activity.statusText = activity.expired ? '已结束' : '报名中';
       var expected = activity.expectedCount || 0;
       var signed = (activity.signUpList || []).length;
       activity.progressPercent = expected > 0
@@ -180,6 +185,45 @@ Page({
         _this.data.displayActivities[i].navigatePage = '../editActivity/editActivity?id=' + displayActivity._id;
       }
     }
+  },
+
+  onDistanceTap: function() {
+    var that = this;
+    var options = this.data.option1;
+    wx.showActionSheet({
+      itemList: options.map(function (o) { return o.text; }),
+      success: function(res) {
+        var picked = options[res.tapIndex];
+        if (!picked) return;
+        that.distanceChanged({ detail: picked.value });
+        that.setData({ distanceLabel: picked.text });
+      }
+    });
+  },
+
+  onTimeTap: function() {
+    var that = this;
+    var options = this.data.option2;
+    wx.showActionSheet({
+      itemList: options.map(function (o) { return o.text; }),
+      success: function(res) {
+        var picked = options[res.tapIndex];
+        if (!picked) return;
+        that.intervalTimeChanged({ detail: picked.value });
+        that.setData({ timeLabel: picked.text });
+      }
+    });
+  },
+
+  onCardTap: function(e) {
+    var canOpen = e.currentTarget.dataset.canopen;
+    var id = e.currentTarget.dataset.id;
+    if (!canOpen || !id) return;
+    wx.navigateTo({ url: '../editActivity/editActivity?id=' + id });
+  },
+
+  goPublish: function() {
+    wx.navigateTo({ url: '../editActivity/editActivity' });
   },
 
   distanceChanged: function(value) {

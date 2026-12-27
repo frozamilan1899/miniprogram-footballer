@@ -1,14 +1,77 @@
 page {
-  background: white;
+  background: #F6F6F6;
 }
 
 .page-body {
-  background: white;
+  background: #F6F6F6;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
   width: 100%;
-  overflow-x:hidden;
+  padding-bottom: 200rpx;
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+
+.list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-md) var(--space-md) var(--space-sm);
+}
+
+.list-header__title {
+  font-size: 28rpx;
+  color: #888888;
+}
+
+.list-header__count {
+  font-size: 24rpx;
+  color: #888888;
+}
+
+.location-list {
+  padding: 0 var(--space-md);
+}
+
+.location-card {
+  padding: 28rpx;
+  margin-bottom: var(--space-md);
+  background: #FFFFFF;
+  border-radius: var(--radius-sm);
+  box-sizing: border-box;
+}
+
+.location-card__name {
+  font-size: var(--font-title);
+  line-height: 46rpx;
+  color: #191919;
+}
+
+.location-card__address {
+  margin-top: 8rpx;
+  font-size: var(--font-caption);
+  line-height: 34rpx;
+  color: #888888;
+}
+
+.location-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 20rpx;
+  padding-top: 16rpx;
+  border-top: 1rpx solid #E5E5E5;
+  font-size: var(--font-caption);
+  line-height: 34rpx;
+}
+
+.location-card__hint {
+  color: #B0B0B0;
+}
+
+.location-card__action {
+  color: #07C160;
 }
 
 .van-swipe-cell__right {
@@ -18,25 +81,16 @@ page {
   width: 65px;
   height: 100%;
   font-size: var(--font-body);
-  color: #fff;
+  color: #FFFFFF;
   text-align: center;
-  background-color: #ee0a24;
-}
-
-.edit_img {
-  width: 48rpx;
-  height: 48rpx;
-}
-
-.manual-btn-wrap {
-  margin-top: var(--space-sm);
+  background-color: #FA5151;
 }
 
 .manual-form {
-  margin: var(--space-md) var(--space-lg) 0;
-  padding: var(--space-md);
-  background: #F8F8F8;
-  border-radius: var(--radius-md);
+  margin: 0 var(--space-md) var(--space-md);
+  padding: 28rpx;
+  background: #FFFFFF;
+  border-radius: var(--radius-sm);
 }
 
 .manual-field {
@@ -46,25 +100,134 @@ page {
 }
 
 .manual-label {
-  margin-bottom: var(--space-xs);
-  font-size: var(--font-body);
-  color: #333;
+  margin-bottom: 12rpx;
+  font-size: 28rpx;
+  line-height: 40rpx;
+  color: #191919;
 }
 
 .manual-input {
   height: 72rpx;
-  padding: 0 var(--space-sm);
-  background: #fff;
+  padding: 0 20rpx;
+  background: #F8F8F8;
   border: 1rpx solid #EBEBEB;
   border-radius: var(--radius-sm);
-  font-size: var(--font-body);
+  font-size: var(--font-title);
+  color: #191919;
+}
+
+.input-placeholder {
+  color: #B0B0B0;
 }
 
 .manual-actions {
   display: flex;
   justify-content: flex-end;
+  margin-top: 8rpx;
 }
 
-.manual-actions van-button {
+.manual-btn {
+  height: 64rpx;
+  padding: 0 32rpx;
   margin-left: var(--space-sm);
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 28rpx;
+  line-height: 64rpx;
+}
+
+.manual-btn::after {
+  border: none;
+}
+
+.manual-btn--primary {
+  background: #07C160;
+  color: #FFFFFF;
+}
+
+.manual-btn--default {
+  background: #F0F0F0;
+  color: #888888;
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 180rpx var(--space-md) 60rpx;
+}
+
+.empty-state__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 184rpx;
+  height: 184rpx;
+  background: #E8F8EE;
+  border-radius: 50%;
+}
+
+.empty-state__inner {
+  width: 92rpx;
+  height: 92rpx;
+  background: #07C160;
+  border-radius: 50%;
+}
+
+.empty-state__title {
+  margin-top: 48rpx;
+  font-size: var(--font-title);
+  line-height: 44rpx;
+  color: #191919;
+}
+
+.empty-state__desc {
+  margin-top: 16rpx;
+  font-size: var(--font-caption);
+  line-height: 36rpx;
+  color: #888888;
+  text-align: center;
+}
+
+.bottom-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 100;
+  display: flex;
+  gap: 12rpx;
+  padding: var(--space-sm) var(--space-md) calc(var(--space-sm) + env(safe-area-inset-bottom));
+  background: #FFFFFF;
+  border-top: 1rpx solid #E5E5E5;
+  box-sizing: border-box;
+}
+
+.bottom-btn {
+  height: 96rpx;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  text-align: center;
+  line-height: 96rpx;
+  box-sizing: border-box;
+}
+
+.bottom-btn::after {
+  border: none;
+}
+
+.bottom-btn--primary {
+  flex: 6;
+  background: #07C160;
+  color: #FFFFFF;
+  font-size: var(--font-title);
+}
+
+.bottom-btn--secondary {
+  flex: 4;
+  background: #E8F8EE;
+  color: #07C160;
+  font-size: 28rpx;
 }

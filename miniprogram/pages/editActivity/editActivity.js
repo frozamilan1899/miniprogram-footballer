@@ -3,6 +3,7 @@ var util = require('../../common-js/util.js');
 const db = app.globalData.db || {};
 const _ = db.command || {};
 var localActivities = require('../../common-js/localActivities.js');
+var localSettings = require('../../common-js/localSettings.js');
 var sharePayload = require('../../common-js/sharePayload.js');
 
 import Notify from '../../miniprogram_npm/@vant/weapp/notify/notify';
@@ -98,6 +99,12 @@ Page({
       }
     } else {
       this.data.publishNewActivity = true;
+      // 应用发布偏好（默认时长、默认参与人数）
+      var prefs = localSettings.getPreferences();
+      this.data.activityInfo.duration = prefs.defaultDuration || '120';
+      this.data.activityInfo.expectedCount = prefs.defaultExpectedCount || 0;
+      this.data.activityInfo.expectedCountInput = prefs.defaultExpectedCount > 0
+        ? String(prefs.defaultExpectedCount) : '';
       //获取当前位置
       this.getCurrentLocation();
     }
@@ -655,7 +662,10 @@ Page({
       },
       complete: function(res) {
         var activityInfo = that.data.activityInfo;
-        activityInfo.location = that.data.currentLocation;
+        // 新建活动且开启「跟随常用位置」时，优先带出首个常用位置
+        var preferredLocation = that.data.publishNewActivity
+          ? localSettings.getDefaultVenueLocation() : null;
+        activityInfo.location = preferredLocation || that.data.currentLocation;
         that.data.activityInfo = activityInfo;
         var markers = that.createMarkers(that.data.activityInfo.location);
         that.data.markers = markers;

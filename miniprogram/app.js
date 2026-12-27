@@ -71,6 +71,7 @@ App({
     sceneIdList: [1007, 1008, 1014, 1017, 1036, 1044, 1096, 1107, 1158, 1160],
     shared: false,
     needAuthMsg: false,
+    defaultAvatarUrl: defaultAvatarUrl,
     avatarUrl: defaultAvatarUrl
   },
 

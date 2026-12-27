@@ -2,16 +2,23 @@
   <view class="page-body">
     <van-notify id="van-notify" />
 
-    <van-field value="{{nameNote}}" placeholder="备注" type="text" bind:input='setNameNoteInput' bind:blur="">
-      <view slot="right-icon">
-        <image class="edit_img" src="../../images/input.png" />
-      </view>
-    </van-field>
+    <view class="list-header">
+      <text class="list-header__title">个人资料</text>
+    </view>
 
-    <van-button type="primary" size="large" bind:click="saveAndNaviback"> 保存 </van-button>
-    <block wx:if="{{nameNote}}"> 
-      <van-divider dashed />
-      <van-button  type="danger" size="large" bind:click="deleteAndNaviback"> 删除 </van-button>
-    </block>
+    <view class="note-card">
+      <view class="note-card__label">名称备注</view>
+      <input class="note-card__input" value="{{nameNote}}" placeholder="输入备注名称" placeholder-class="input-placeholder" type="text" bindinput="setNameNoteInput" />
+      <view class="note-card__foot">
+        <text class="note-card__hint">用于报名或请假时点「+」快捷填入</text>
+        <text wx:if="{{nameNote}}" class="note-card__delete" bindtap="deleteAndNaviback">删除备注</text>
+      </view>
+    </view>
+
+    <van-divider contentPosition="center">因为足球，所以美丽</van-divider>
+  </view>
+
+  <view class="bottom-bar">
+    <button class="submit-btn" bindtap="saveAndNaviback">保存</button>
   </view>
 </view>

@@ -24,7 +24,7 @@ Page({
   },
 
   setNameNoteInput: function (event) {
-    var inputStr = event.detail;
+    var inputStr = event.detail && event.detail.value !== undefined ? event.detail.value : event.detail;
     var nameNote = (inputStr && inputStr.length > 0) ? util.trim(inputStr) : '';
     this.data.nameNote = nameNote;
     this.setData({

@@ -1,26 +1,45 @@
 <view class="container">
   <view class="page-body">
-    <van-dropdown-menu>
-      <van-dropdown-item value="{{ defaulValue1 }}" options="{{ option1 }}" bind:change="distanceChanged" />
-      <van-dropdown-item value="{{ defaulValue2 }}" options="{{ option2 }}" bind:change="intervalTimeChanged" />
-    </van-dropdown-menu>
+    <view class="filter-bar">
+      <view class="filter-pill {{option1Value !== 0 ? 'filter-pill--active' : ''}}" bindtap="onDistanceTap">{{distanceLabel}} ⌄</view>
+      <view class="filter-pill {{option2Value !== 'a' ? 'filter-pill--active' : ''}}" bindtap="onTimeTap">{{timeLabel}} ⌄</view>
+    </view>
 
-    <van-cell-group wx:if="{{displayActivities.length}}" title="筛选出的本地活动">
-      <van-cell custom-class="activity-cell" center is-link="{{item.canOpen}}" border clickable title="{{item.subject}}" use-label-slot="{{true}}" url="{{item.navigatePage}}" wx:for="{{displayActivities}}" wx:key="key" wx:for-item="item" data-index="{{index}}">
-        <view slot="label" class="activity-meta">
-          <view class="activity-primary">{{item.showTime}} · {{item.location.name}}</view>
-          <view class="activity-secondary">{{item.duration}}分钟 · 报名 {{item.signUpList.length}} 人 · 距离 {{item.distToLoc}} km</view>
-          <view class="activity-progress" wx:if="{{item.expectedCount > 0}}">
+    <view wx:if="{{displayActivities.length}}" class="list-header">
+      <text class="list-header__title">筛选出的本地活动</text>
+      <text class="list-header__count">共 {{displayActivities.length}} 场</text>
+    </view>
+
+    <view wx:if="{{displayActivities.length}}" class="activity-list">
+      <view class="activity-card" wx:for="{{displayActivities}}" wx:key="_id" wx:for-item="item" bindtap="onCardTap" data-id="{{item._id}}" data-canopen="{{item.canOpen}}">
+        <view class="activity-card__top">
+          <text class="activity-card__title">{{item.subject}}</text>
+          <text class="activity-status {{item.expired ? 'activity-status--muted' : ''}}">{{item.statusText}}</text>
+        </view>
+        <view class="activity-card__primary">{{item.showTime}} · {{item.location.name}}</view>
+        <view class="activity-card__secondary">{{item.duration}}分钟 · 报名 {{item.signUpList.length}} 人 · {{item.distToLoc}} km</view>
+        <view class="activity-card__divider"></view>
+        <view class="activity-card__foot">
+          <view class="activity-progress" wx:if="{{item.expectedCount > 0 && !item.expired}}">
             <view class="activity-progress__track">
               <view class="activity-progress__fill" style="width: {{item.progressPercent}}%;"></view>
             </view>
             <text class="activity-progress__text">报名 {{item.signUpList.length}}/{{item.expectedCount}} 人</text>
           </view>
+          <text wx:else></text>
+          <text class="activity-card__link">{{item.expired ? '回顾 ›' : '查看详情 ›'}}</text>
         </view>
-      </van-cell>
-    </van-cell-group>
+      </view>
+    </view>
 
-    <view wx:if="{{!displayActivities.length && dataLoaded}}" class="empty-tip" style="padding: 60rpx 30rpx; text-align: center; color: #8A8A8A; font-size: 24rpx;">暂无符合条件的本地活动，可在「活动」页发布后按距离和时间筛选</view>
+    <view wx:if="{{!displayActivities.length && dataLoaded}}" class="empty-state">
+      <view class="empty-state__icon">
+        <view class="empty-state__inner"></view>
+      </view>
+      <view class="empty-state__title">暂无符合条件的本地活动</view>
+      <view class="empty-state__desc">可在「活动」页发布后按距离和时间筛选</view>
+      <view class="empty-state__btn" bindtap="goPublish">去发布活动</view>
+    </view>
 
     <van-divider contentPosition="center">同城聚英豪，绿茵显英姿</van-divider>
   </view>
