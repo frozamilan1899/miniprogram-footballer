@@ -85,7 +85,9 @@ async function sendNotifications(existing, kind, detail, excludeOpenid) {
   const targets = subs.filter(function (o) { return o && o !== excludeOpenid })
   if (!targets.length) return
 
-  await activities.doc(existing._id).update({ data: { subscribedOpenIds: [] } })
+  // 只消费实际收到通知的人；操作者本人若之前订阅过，保留其次数
+  const remain = subs.filter(function (o) { return o && o === excludeOpenid })
+  await activities.doc(existing._id).update({ data: { subscribedOpenIds: remain } })
 
   const isCancel = kind === 'cancel'
   const templateId = isCancel ? config.templates.cancel : config.templates.progress
