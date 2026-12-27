@@ -13,10 +13,6 @@
       <van-picker show-toolbar="true" columns="{{durationColumns}}" default-index="{{3}}" bind:cancel="onDurationPickerCancel" bind:confirm="onDurationPickerConfirm" />
     </van-popup>
 
-    <view hidden="{{expired || hideAuthMsgBtnFlag}}" class="auth-wrap">
-      <van-button type="primary" size="large" bind:click="onUserAuthMsg">订阅一次「报名进展通知」消息</van-button>
-    </view>
-
     <view class="form-card">
       <view class="form-card__title">基本信息</view>
 

@@ -79,7 +79,6 @@ Page({
     // ------------------------------
     sharePicUrl: "",
     // ------------------------------
-    hideAuthMsgBtnFlag: true,
     // ------------------------------
     nameNote: '',
     // ------------------------------
@@ -125,17 +124,6 @@ Page({
       });
     }
 
-    // 是否从通知服务中的小程序模板启动
-    if (app.globalData.needAuthMsg) {
-      // 如果是，表明已经接收到一次订阅消息，更改自己的订阅消息状态
-      // 其实如果接收到，别人已经更改过一次，这里属于二次验证
-      this.data.hideAuthMsgBtnFlag = false;
-      this.updateAuthRecord(this, false, true);
-    } else {
-      // 如果不是，获取订阅消息的授权状态并按需显示授权按钮
-      this.queryAuthRecord(this);
-    } 
-
     // 获取名称备注
     this.queryNoteRecord(this);
   },
@@ -162,7 +150,6 @@ Page({
     this.data.expired = false;
     this.data.showTimePickerFlag = false;
     this.data.showDurationPickerFlag = false;
-    this.data.hideAuthMsgBtnFlag = true;
     this.data.pendingLocationFromPicker = false;
   },
 
@@ -561,25 +548,6 @@ Page({
     });
   },
 
-  // 更新别人发布的活动只能使用云函数更新方式
-  updateActivityInfoViaCloud: function(_this, successCallback, completeCallback) {
-    // 调用云函数更新
-    console.log("cloud update");
-    _this.data.activityInfo.updateTime = new Date().getTime();
-    wx.cloud.callFunction({
-      name: 'update_activity',
-      data: {
-        id: _this.data.activityId,
-        signUpList: _this.data.activityInfo.signUpList,
-        askForLeaveList: _this.data.activityInfo.askForLeaveList,
-        updateTime: _this.data.activityInfo.updateTime,
-        referredOpenIds: _this.data.activityInfo.referredOpenIds
-      },
-      success: successCallback(),
-      complete: completeCallback()
-    });
-  },
-
   // 点击报名或者请假标签的删除按钮后触发
   onTagClose: function (e) {
     if (!this.guardEditable()) return;
@@ -893,161 +861,6 @@ Page({
   drawImage: function(ctx, url, x, y, w, h) {
     var scale = (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()).windowWidth / 375;
     ctx.drawImage(url, x * scale, y * scale, w * scale, h * scale);
-  },
-
-  /**
-   * ================================================================
-   * 订阅消息相关的代码
-   * ================================================================
-   */
-  showAuthMsgBtn: function(_this) {
-    _this.setData({
-      hideAuthMsgBtnFlag: _this.data.hideAuthMsgBtnFlag
-    });
-  },
-
-  hideAuthMsgBtn: function (_this) {
-    _this.setData({
-      hideAuthMsgBtnFlag: _this.data.hideAuthMsgBtnFlag
-    });
-  },
-
-  switchAuthMsgBtn: function(_this, state) {
-    if (state) {
-      _this.hideAuthMsgBtn(_this);
-    } else {
-      _this.showAuthMsgBtn(_this);
-    }
-  },
-
-  onUserAuthMsg: function () {
-    // 获取用户对订阅消息的授权
-    var that = this;
-    wx.requestSubscribeMessage({
-      tmplIds: ['9pBjK8fdwRqcjTXBvgL7ueMpQnSiq_xvw8caYB08hTg'],
-      success: function (res) {
-        console.log(res);
-        var all_attribute_value = util.get_object_all_attribute(res);
-        var state = false;
-        for (let i = 0; i < all_attribute_value.length; i++) {
-          let result = all_attribute_value[i];
-          if (result == 'accept') {
-            console.log('已授权接收订阅消息');
-            that.notify('success', '已成功订阅一次通知消息');
-            state = true;
-            break;
-          } else if (result == 'reject') {
-            console.log('已拒绝接收订阅消息');
-            that.notify('warning', '拒绝后将接收不到报名进展消息');
-            state = false;
-            break;
-          }
-        }
-        that.data.hideAuthMsgBtnFlag = state;
-        that.updateAuthRecord(that, state, true);
-      },
-      fail: function (res) {
-        console.log('授权订阅消息失败');
-        console.log(res);
-        that.notify('warning', '通知消息订阅失败');
-      },
-      complete: function (res) {
-        console.log('完成订阅消息的授权');
-      },
-    });
-  },
-
-  queryAuthRecord: function (_this) {
-    console.log("query auth record");
-    db.collection("authorizations").where({
-      _openid: app.globalData.openid
-    }).get({
-      success: function (res) {
-        console.log(res);
-        if (res.data.length > 0) {
-          _this.data.hideAuthMsgBtnFlag = res.data[0].state;
-          _this.switchAuthMsgBtn(_this, res.data[0].state);
-        } else {
-          // 该用户没有授权记录
-          _this.data.hideAuthMsgBtnFlag = false;
-          _this.storeAuthRecord(_this, false, true);
-        }
-      },
-      fail: function (res) {
-        console.log(res);
-      }
-    });
-  },
-
-  storeAuthRecord: function (_this, state, resetUI) {
-    console.log("store auth record");
-    db.collection("authorizations").add({
-      data: {
-        state: state
-      },
-      success: function (res) {
-        console.log(res);
-        if (resetUI) {
-          _this.switchAuthMsgBtn(_this, state);
-        }
-      }
-    });
-  },
-
-  updateAuthRecord: function (_this, state, resetUI) {
-    console.log("update auth record");
-    db.collection("authorizations").where({
-      _openid: app.globalData.openid
-    }).update({
-      data: {
-        state: state
-      },
-      success: function (res) {
-        console.log(res);
-        if (resetUI) {
-          _this.switchAuthMsgBtn(_this, state);
-        }
-      }
-    });
-  },
-
-  sendTemplateUpdateMsg: function (_this, detail) {
-    // 调用云函数发送订阅消息
-    console.log("send template update message");
-    for(let i = 0; i < _this.data.activityInfo.referredOpenIds.length; i++) {
-      let openid = _this.data.activityInfo.referredOpenIds[i];
-      // 只发送给除自己之外的参与者
-      if (openid != app.globalData.openid) {
-        var other_openid = openid;
-        wx.cloud.callFunction({
-          name: 'send_template_update',
-          data: {
-            openid: other_openid,
-            page: "/pages/editActivity/editActivity",
-            parameter: "?id="+_this.data.activityId,
-            subject: util.getSubStrBylen(_this.data.activityInfo.subject, 17),
-            showTime: _this.data.activityInfo.showTime,
-            detail: detail,
-            signUpCount: _this.data.activityInfo.signUpList.length,
-            position: util.getSubStrBylen(_this.data.activityInfo.location.name, 17)
-          },
-          success: function(res) {
-            // 更改别人的订阅消息状态, 需要调用云函数
-            console.log("update the other user's auth record by cloud funtion");
-            wx.cloud.callFunction({
-              name: 'update_auth',
-              data: {
-                openid: other_openid,
-                state: false
-              },
-              success: function(res) {
-                console.log(res);
-              }
-            });
-          }
-        });
-      }
-    }
   },
 
   /**
