@@ -54,7 +54,9 @@ function update(activity) {
     showTime: activity.showTime,
     duration: activity.duration,
     expectedCount: activity.expectedCount,
-    location: activity.location
+    location: activity.location,
+    signUpList: activity.signUpList,
+    askForLeaveList: activity.askForLeaveList
   }).then(function (saved) {
     refreshOne(saved);
     return saved;
@@ -82,8 +84,12 @@ function askForLeave(id, content) {
   });
 }
 
-function removeMember(id, targetOpenId) {
-  return call('removeMember', { _id: id, targetOpenId: targetOpenId }).then(function (saved) {
+function removeMember(id, targetOpenId, targetContent) {
+  return call('removeMember', {
+    _id: id,
+    targetOpenId: targetOpenId || '',
+    targetContent: targetContent || ''
+  }).then(function (saved) {
     refreshOne(saved);
     return saved;
   });

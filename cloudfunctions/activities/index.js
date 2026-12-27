@@ -138,7 +138,7 @@ async function memberAction(event, openid, targetField) {
   })
   const content = String(event.content || '').trim().slice(0, 20)
   if (!content) return fail('请填写姓名')
-  targetList.push({ openid: openid, content: content, close: false })
+  targetList.push({ openid: openid, content: content, close: true })
 
   const referred = Array.isArray(existing.referredOpenIds) ? existing.referredOpenIds : []
   if (referred.indexOf(openid) === -1) referred.push(openid)
@@ -156,17 +156,22 @@ async function memberAction(event, openid, targetField) {
 async function removeMemberAction(event, openid) {
   const id = String(event._id || '')
   const targetOpenId = String(event.targetOpenId || '')
-  if (!id || !targetOpenId) return fail('缺少活动 ID 或成员标识')
+  const targetContent = String(event.targetContent || '').trim()
+  if (!id || (!targetOpenId && !targetContent)) return fail('缺少活动 ID 或成员标识')
   const existing = await getById(id)
   if (!existing) return fail('活动不存在')
-  if (existing._openid !== openid && targetOpenId !== openid) {
-    return fail('只有发布者或本人可以移除该成员')
+  const isPublisher = existing._openid === openid
+  if (targetOpenId) {
+    if (!isPublisher && targetOpenId !== openid) return fail('只有发布者或本人可以移除该成员')
+  } else if (!isPublisher) {
+    // 历史导入记录没有 openid，只有发布者能按姓名移除
+    return fail('只有发布者可以移除该成员')
   }
   const signUpList = cleanMemberList(existing.signUpList).filter(function (m) {
-    return m.openid !== targetOpenId
+    return targetOpenId ? m.openid !== targetOpenId : m.content !== targetContent
   })
   const askForLeaveList = cleanMemberList(existing.askForLeaveList).filter(function (m) {
-    return m.openid !== targetOpenId
+    return targetOpenId ? m.openid !== targetOpenId : m.content !== targetContent
   })
   const patch = {
     signUpList: signUpList,

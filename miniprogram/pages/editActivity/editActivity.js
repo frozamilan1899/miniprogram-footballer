@@ -599,14 +599,12 @@ Page({
         var member = list[dataIndex];
         var task;
         if (cloudActivities.isCloudReady()) {
-          if (member && member.openid) {
-            task = cloudActivities.removeMember(that.data.activityId, member.openid);
-          } else {
-            list.splice(dataIndex, 1);
-            that.data.activityInfo[listKey] = list;
-            that.data.activityInfo.updateTime = new Date().getTime();
-            task = cloudActivities.update(that.data.activityInfo);
-          }
+          // 云端原子移除：有 openid 按身份删，历史导入记录按姓名删（仅发布者）
+          task = cloudActivities.removeMember(
+            that.data.activityId,
+            (member && member.openid) || '',
+            (member && member.content) || ''
+          );
         } else {
           list.splice(dataIndex, 1);
           that.data.activityInfo[listKey] = list;
