@@ -30,6 +30,10 @@ function list() {
   return call('list');
 }
 
+function get(id) {
+  return call('get', { _id: id });
+}
+
 // 从云端拉取全量活动并刷新本地缓存
 function syncToCache() {
   return list().then(function (activities) {
@@ -151,6 +155,7 @@ module.exports = {
   writeCache: writeCache,
   call: call,
   list: list,
+  get: get,
   syncToCache: syncToCache,
   create: create,
   update: update,

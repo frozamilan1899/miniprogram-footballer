@@ -226,6 +226,56 @@
   color: #FFFFFF;
 }
 
+.member-card {
+  margin: var(--space-md) var(--space-md) 0;
+  padding: 24rpx var(--space-md);
+  background: #FFFFFF;
+  border-radius: var(--radius-sm);
+  box-sizing: border-box;
+}
+
+.member-card__title {
+  font-size: 28rpx;
+  line-height: 40rpx;
+  color: #191919;
+}
+
+.member-card__row {
+  margin-top: 20rpx;
+}
+
+.member-card__label {
+  display: block;
+  font-size: 24rpx;
+  line-height: 34rpx;
+  color: #888888;
+}
+
+.member-card__tags {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 12rpx;
+}
+
+.member-pill {
+  padding: 6rpx 20rpx;
+  margin: 0 12rpx 12rpx 0;
+  background: #E8F8EE;
+  border-radius: 26rpx;
+  font-size: 24rpx;
+  line-height: 36rpx;
+  color: #07C160;
+}
+
+.member-pill--me {
+  border: 1rpx solid #07C160;
+}
+
+.member-pill--leave {
+  background: #F0F0F0;
+  color: #888888;
+}
+
 .bottom-bar {
   position: fixed;
   left: 0;
@@ -237,8 +287,13 @@
   border-top: 1rpx solid #E5E5E5;
 }
 
+.bottom-bar__actions {
+  display: flex;
+}
+
 .bottom-bar__btn {
-  width: 100%;
+  flex: 1;
+  margin-right: 12rpx;
   height: 88rpx;
   line-height: 88rpx;
   text-align: center;
@@ -246,4 +301,20 @@
   border-radius: var(--radius-sm);
   font-size: 32rpx;
   color: #FFFFFF;
+}
+
+.bottom-bar__btn--sub {
+  flex: 0 0 32%;
+  margin-right: 0;
+  background: #E8F8EE;
+  color: #07C160;
+  font-size: 28rpx;
+}
+
+.bottom-bar__home {
+  padding: 16rpx 0 0;
+  font-size: 24rpx;
+  line-height: 34rpx;
+  color: #888888;
+  text-align: center;
 }

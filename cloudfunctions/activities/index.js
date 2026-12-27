@@ -58,6 +58,14 @@ async function listAction() {
   return ok(res.data)
 }
 
+async function getAction(event) {
+  const id = String(event._id || '').trim()
+  if (!id) return fail('缺少活动 ID')
+  const existing = await getById(id)
+  if (!existing) return fail('活动不存在')
+  return ok(existing)
+}
+
 async function createAction(event, openid) {
   const subject = String(event.subject || '').trim().slice(0, 60)
   const time = cleanNumber(event.time, 0)
@@ -186,13 +194,15 @@ exports.main = async (event, context) => {
   const wxContext = cloud.getWXContext()
   const openid = wxContext.OPENID
   const action = String(event.action || '')
-  // 活动列表公开可读；所有写操作必须有微信身份
-  if (action !== 'list' && !openid) return fail('无法获取用户身份')
+  // 活动列表与单条活动公开可读；所有写操作必须有微信身份
+  if (action !== 'list' && action !== 'get' && !openid) return fail('无法获取用户身份')
 
   try {
     switch (action) {
       case 'list':
         return await listAction()
+      case 'get':
+        return await getAction(event)
       case 'create':
         return await createAction(event, openid)
       case 'update':
