@@ -17,6 +17,9 @@ Page({
       expired: 0
     },
     records: [],
+    visibleRecords: [],
+    showAllRecords: false,
+    hasMoreRecords: false,
     showPoster: false,
     posterPath: ''
   },
@@ -50,6 +53,7 @@ Page({
         var showTime = String(item.showTime || '');
         item.dateText = showTime.length >= 10 ? showTime.slice(5, 10) : '';
       });
+      const showAll = that.data.showAllRecords;
       that.setData({
         stats: {
           totalJoined: (data && data.totalJoined) || 0,
@@ -58,10 +62,20 @@ Page({
           venueCount: (data && data.venueCount) || 0,
           hosted: (data && data.hosted) || 0
         },
-        records: records
+        records: records,
+        visibleRecords: showAll ? records : records.slice(0, 5),
+        hasMoreRecords: records.length > 5
       });
     }).catch(function (err) {
       wx.showToast({ title: (err && err.message) || '加载失败', icon: 'none' });
+    });
+  },
+
+  toggleRecords: function () {
+    const showAll = !this.data.showAllRecords;
+    this.setData({
+      showAllRecords: showAll,
+      visibleRecords: showAll ? this.data.records : this.data.records.slice(0, 5)
     });
   },
 

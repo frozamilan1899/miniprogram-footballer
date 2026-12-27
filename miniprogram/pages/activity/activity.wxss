@@ -136,6 +136,13 @@
   color: #FFFFFF;
 }
 
+.activity-date__year {
+  font-size: 20rpx;
+  line-height: 28rpx;
+  color: #FFFFFF;
+  opacity: 0.9;
+}
+
 .activity-card__body {
   flex: 1;
   min-width: 0;
@@ -267,4 +274,12 @@
   color: #fff;
   text-align: center;
   background-color: #ee0a24;
+}
+
+.load-more {
+  padding: 24rpx 0 8rpx;
+  text-align: center;
+  font-size: var(--font-caption);
+  line-height: 34rpx;
+  color: #B0B0B0;
 }

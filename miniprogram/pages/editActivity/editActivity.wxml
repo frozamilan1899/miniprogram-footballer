@@ -10,7 +10,7 @@
     </van-popup>
 
     <van-popup show="{{showDurationPickerFlag}}" position="bottom" custom-style="height:45%">
-      <van-picker show-toolbar="true" columns="{{durationColumns}}" default-index="{{3}}" bind:cancel="onDurationPickerCancel" bind:confirm="onDurationPickerConfirm" />
+      <van-picker show-toolbar="true" columns="{{durationColumns}}" default-index="{{durationDefaultIndex}}" bind:cancel="onDurationPickerCancel" bind:confirm="onDurationPickerConfirm" />
     </van-popup>
 
     <view wx:if="{{!expired && !publishNewActivity}}" class="notice-bar" bindtap="onSubscribeNotice">

@@ -14,6 +14,9 @@ Page({
     avatarDbName: "avatars",
     openid: '',
     activities: [],
+    visibleActivities: [],
+    visibleCount: 20,
+    hasMoreActivities: false,
     activeCount: 0,
     dataLoaded: false,
     avatarUrl: '',
@@ -51,6 +54,7 @@ Page({
   onPullDownRefresh: function() {
     console.log("activity->onPullDownRefresh");
     var that = this;
+    this.setData({ visibleCount: 20 });
     cloudActivities.syncToCache().then(function () {
       that.onQuery(that);
       wx.stopPullDownRefresh();
@@ -80,6 +84,9 @@ Page({
       activities[i].shortTime = showParts[1] || '';
       var activityDate = activities[i].time ? new Date(activities[i].time) : null;
       activities[i].weekDay = activityDate ? weekNames[activityDate.getDay()] : '';
+      var activityYear = activityDate ? activityDate.getFullYear() : 0;
+      activities[i].yearBadge = activityYear && activityYear !== new Date().getFullYear()
+        ? String(activityYear) : '';
       activities[i].statusText = activities[i].expired ? '已结束' : '报名中';
       var expected = activities[i].expectedCount || 0;
       var signed = (activities[i].signUpList || []).length;
@@ -87,14 +94,27 @@ Page({
         ? Math.min(100, Math.round(signed / expected * 100))
         : 0;
     }
+    const visibleCount = _this.data.visibleCount || 20;
     _this.data.activities = activities;
     _this.data.dataLoaded = true;
     _this.setData({
       activities: activities,
+      visibleActivities: activities.slice(0, visibleCount),
+      hasMoreActivities: activities.length > visibleCount,
       activeCount: activeCount,
       dataLoaded: true
     });
     wx.stopPullDownRefresh();
+  },
+
+  onReachBottom: function () {
+    if (!this.data.hasMoreActivities) return;
+    const nextCount = (this.data.visibleCount || 20) + 20;
+    this.setData({
+      visibleCount: nextCount,
+      visibleActivities: this.data.activities.slice(0, nextCount),
+      hasMoreActivities: this.data.activities.length > nextCount
+    });
   },
 
   onCellClose(e) {

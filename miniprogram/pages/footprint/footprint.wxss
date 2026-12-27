@@ -102,6 +102,16 @@
   color: #888888;
 }
 
+.record-more {
+  height: 88rpx;
+  line-height: 88rpx;
+  margin: 0 var(--space-md);
+  border-top: 1rpx solid #E5E5E5;
+  text-align: center;
+  font-size: 28rpx;
+  color: #07C160;
+}
+
 .empty-tip {
   padding: 80rpx 30rpx;
   text-align: center;

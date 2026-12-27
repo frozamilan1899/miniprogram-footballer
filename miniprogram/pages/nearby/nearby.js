@@ -51,6 +51,9 @@ Page({
     // -----------------------------
     allActivities: [],
     displayActivities: [],
+    visibleActivities: [],
+    visibleCount: 20,
+    hasMoreActivities: false,
     middleDataArray: [{
       id: '',
       distToLoc: 0,
@@ -124,9 +127,22 @@ Page({
     _this.filterActivities(_this);
     _this.setData({
       displayActivities: _this.data.displayActivities,
+      visibleActivities: _this.data.displayActivities.slice(0, 20),
+      visibleCount: 20,
+      hasMoreActivities: _this.data.displayActivities.length > 20,
       dataLoaded: true
     });
     wx.stopPullDownRefresh();
+  },
+
+  onReachBottom: function () {
+    if (!this.data.hasMoreActivities) return;
+    const nextCount = (this.data.visibleCount || 20) + 20;
+    this.setData({
+      visibleCount: nextCount,
+      visibleActivities: this.data.displayActivities.slice(0, nextCount),
+      hasMoreActivities: this.data.displayActivities.length > nextCount
+    });
   },
 
   createMiddleData: function(_this) {
@@ -226,7 +242,10 @@ Page({
     this.data.option1Value = value.detail;
     this.filterActivities(this);
     this.setData({
-      displayActivities: this.data.displayActivities
+      displayActivities: this.data.displayActivities,
+      visibleActivities: this.data.displayActivities.slice(0, 20),
+      visibleCount: 20,
+      hasMoreActivities: this.data.displayActivities.length > 20
     });
   },
 
@@ -236,7 +255,10 @@ Page({
     this.data.option2Value = value.detail;
     this.filterActivities(this);
     this.setData({
-      displayActivities: this.data.displayActivities
+      displayActivities: this.data.displayActivities,
+      visibleActivities: this.data.displayActivities.slice(0, 20),
+      visibleCount: 20,
+      hasMoreActivities: this.data.displayActivities.length > 20
     });
   },
 

@@ -82,7 +82,8 @@ Page({
     nameNote: '',
     // ------------------------------
     showDurationPickerFlag: false,
-    durationColumns: ['30', '60', '90', '120', '150', '180']
+    durationColumns: ['30', '60', '90', '120', '150', '180'],
+    durationDefaultIndex: 3
   },
 
   onLoad: function(options) {
@@ -98,12 +99,20 @@ Page({
       }
     } else {
       this.data.publishNewActivity = true;
-      // 应用发布偏好（默认时长、默认参与人数）
+      // 应用发布偏好（默认时长、默认参与人数）并渲染到页面
       var prefs = localSettings.getPreferences();
-      this.data.activityInfo.duration = prefs.defaultDuration || '120';
-      this.data.activityInfo.expectedCount = prefs.defaultExpectedCount || 0;
-      this.data.activityInfo.expectedCountInput = prefs.defaultExpectedCount > 0
-        ? String(prefs.defaultExpectedCount) : '';
+      var defaultDuration = prefs.defaultDuration || '120';
+      var defaultExpectedCount = Number(prefs.defaultExpectedCount) || 0;
+      var durationIndex = this.data.durationColumns.indexOf(defaultDuration);
+      if (durationIndex < 0) durationIndex = 3;
+      this.data.activityInfo.duration = defaultDuration;
+      this.data.activityInfo.expectedCount = defaultExpectedCount;
+      this.setData({
+        'activityInfo.duration': defaultDuration,
+        'activityInfo.expectedCount': defaultExpectedCount,
+        expectedCountInput: defaultExpectedCount > 0 ? String(defaultExpectedCount) : '',
+        durationDefaultIndex: durationIndex
+      });
       //获取当前位置
       this.getCurrentLocation();
     }
@@ -792,8 +801,11 @@ Page({
 
   showDurationPicker: function() {
     if (!this.data.timeDisabled) {
+      var index = this.data.durationColumns.indexOf(String(this.data.activityInfo.duration));
+      if (index < 0) index = 3;
       this.setData({
-        showDurationPickerFlag: true
+        showDurationPickerFlag: true,
+        durationDefaultIndex: index
       });
     }
   },

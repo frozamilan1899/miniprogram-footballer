@@ -54,16 +54,30 @@ async function getById(id) {
   return res.data
 }
 
-// 列表只返回与自己相关的活动：我发布的 + 我报名或请假的
+// 列表只返回与自己相关的活动：我发布的 + 我报名或请假的；分批扫描避免单次 100 条上限漏数据
 async function listAction(openid) {
-  const res = await activities.orderBy('updateTime', 'desc').limit(100).get()
-  const mine = (res.data || []).filter(function (act) {
-    if (act._openid === openid) return true
-    const signUp = cleanMemberList(act.signUpList)
-    const ask = cleanMemberList(act.askForLeaveList)
-    return signUp.some(function (m) { return m.openid === openid }) ||
-      ask.some(function (m) { return m.openid === openid })
-  })
+  const mine = []
+  const batch = 100
+  let skip = 0
+  for (let round = 0; round < 10; round++) {
+    const res = await activities.orderBy('updateTime', 'desc').skip(skip).limit(batch).get()
+    const list = res.data || []
+    if (!list.length) break
+    list.forEach(function (act) {
+      if (act._openid === openid) {
+        mine.push(act)
+        return
+      }
+      const signUp = cleanMemberList(act.signUpList)
+      const ask = cleanMemberList(act.askForLeaveList)
+      if (signUp.some(function (m) { return m.openid === openid }) ||
+          ask.some(function (m) { return m.openid === openid })) {
+        mine.push(act)
+      }
+    })
+    skip += list.length
+    if (list.length < batch) break
+  }
   return ok(mine)
 }
 
