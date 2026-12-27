@@ -122,7 +122,6 @@ Page({
     _this.data.allActivities = allActivities;
     _this.createMiddleData(_this);
     _this.filterActivities(_this);
-    _this.checkCanIOpenDisplayActivities(_this);
     _this.setData({
       displayActivities: _this.data.displayActivities,
       dataLoaded: true
@@ -189,19 +188,6 @@ Page({
     }
   },
 
-  checkCanIOpenDisplayActivities: function(_this) {
-    for (let i = 0; i < _this.data.displayActivities.length; i++) {
-      let displayActivity = _this.data.displayActivities[i];
-      if (-1 == displayActivity.referredOpenIds.indexOf(app.globalData.openid)) {
-        _this.data.displayActivities[i].canOpen = false;
-        _this.data.displayActivities[i].navigatePage = '';
-      } else {
-        _this.data.displayActivities[i].canOpen = true;
-        _this.data.displayActivities[i].navigatePage = '../editActivity/editActivity?id=' + displayActivity._id;
-      }
-    }
-  },
-
   onDistanceTap: function() {
     var that = this;
     var options = this.data.option1;
@@ -230,13 +216,6 @@ Page({
     });
   },
 
-  onCardTap: function(e) {
-    var canOpen = e.currentTarget.dataset.canopen;
-    var id = e.currentTarget.dataset.id;
-    if (!canOpen || !id) return;
-    wx.navigateTo({ url: '../editActivity/editActivity?id=' + id });
-  },
-
   goPublish: function() {
     wx.navigateTo({ url: '../editActivity/editActivity' });
   },
@@ -246,7 +225,6 @@ Page({
     this.data.displayActivities = [];
     this.data.option1Value = value.detail;
     this.filterActivities(this);
-    this.checkCanIOpenDisplayActivities(this);
     this.setData({
       displayActivities: this.data.displayActivities
     });
@@ -257,7 +235,6 @@ Page({
     this.data.displayActivities = [];
     this.data.option2Value = value.detail;
     this.filterActivities(this);
-    this.checkCanIOpenDisplayActivities(this);
     this.setData({
       displayActivities: this.data.displayActivities
     });

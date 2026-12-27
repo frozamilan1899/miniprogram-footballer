@@ -529,12 +529,14 @@ Page({
     }
     var that = this;
     var task;
-    if (cloudActivities.isCloudReady()) {
+    var canUseCloud = cloudActivities.isCloudReady() && !this.data.publishNewActivity && !!this.data.activityId;
+    if (canUseCloud) {
       task = isSignUp
         ? cloudActivities.signUp(this.data.activityId, name)
         : cloudActivities.askForLeave(this.data.activityId, name);
     } else {
-      list.push({ content: name, close: true });
+      // 新建活动尚未有 ID：先暂存内存名单，发布时随 create 一并上云
+      list.push({ content: name, close: true, openid: app.globalData.cloudOpenId || '' });
       this.data.activityInfo[listKey] = list;
       this.data.activityInfo[otherKey] = (this.data.activityInfo[otherKey] || []).filter(function (item) {
         return !item || item.content !== name;
@@ -543,11 +545,13 @@ Page({
         this.data.activityInfo.referredOpenIds.push(app.globalData.openid);
       }
       this.data.activityInfo.updateTime = new Date().getTime();
-      task = Promise.resolve(localActivities.saveLocalActivity(this.data.activityInfo));
+      task = (!this.data.publishNewActivity && this.data.activityId)
+        ? Promise.resolve(localActivities.saveLocalActivity(this.data.activityInfo))
+        : Promise.resolve(this.data.activityInfo);
     }
     task.then(function (saved) {
       that.data.activityInfo = saved;
-      that.data.activityId = saved._id;
+      if (saved && saved._id) that.data.activityId = saved._id;
       that.deleteNoneElementsInArray(that);
       that.setData({
         activityInfo: that.data.activityInfo,
@@ -580,7 +584,8 @@ Page({
       if (dataIndex >= 0 && dataIndex < list.length) {
         var member = list[dataIndex];
         var task;
-        if (cloudActivities.isCloudReady()) {
+        var canUseCloud = cloudActivities.isCloudReady() && !that.data.publishNewActivity && !!that.data.activityId;
+        if (canUseCloud) {
           // 云端原子移除：有 openid 按身份删，历史导入记录按姓名删（仅发布者）
           task = cloudActivities.removeMember(
             that.data.activityId,
@@ -588,14 +593,17 @@ Page({
             (member && member.content) || ''
           );
         } else {
+          // 新建活动尚未有 ID：仅从内存名单移除
           list.splice(dataIndex, 1);
           that.data.activityInfo[listKey] = list;
           that.data.activityInfo.updateTime = new Date().getTime();
-          task = Promise.resolve(localActivities.saveLocalActivity(that.data.activityInfo));
+          task = (!that.data.publishNewActivity && that.data.activityId)
+            ? Promise.resolve(localActivities.saveLocalActivity(that.data.activityInfo))
+            : Promise.resolve(that.data.activityInfo);
         }
         task.then(function (saved) {
           that.data.activityInfo = saved;
-          that.data.activityId = saved._id;
+          if (saved && saved._id) that.data.activityId = saved._id;
           that.deleteNoneElementsInArray(that);
           that.setData({
             activityInfo: that.data.activityInfo,

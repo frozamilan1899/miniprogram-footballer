@@ -54,9 +54,17 @@ async function getById(id) {
   return res.data
 }
 
-async function listAction() {
+// 列表只返回与自己相关的活动：我发布的 + 我报名或请假的
+async function listAction(openid) {
   const res = await activities.orderBy('updateTime', 'desc').limit(100).get()
-  return ok(res.data)
+  const mine = (res.data || []).filter(function (act) {
+    if (act._openid === openid) return true
+    const signUp = cleanMemberList(act.signUpList)
+    const ask = cleanMemberList(act.askForLeaveList)
+    return signUp.some(function (m) { return m.openid === openid }) ||
+      ask.some(function (m) { return m.openid === openid })
+  })
+  return ok(mine)
 }
 
 async function getAction(event) {
@@ -159,8 +167,14 @@ async function createAction(event, openid) {
     duration: String(event.duration || '120').slice(0, 8),
     expectedCount: cleanCount(event.expectedCount),
     location: cleanLocation(event.location),
-    signUpList: cleanMemberList(event.signUpList),
-    askForLeaveList: cleanMemberList(event.askForLeaveList),
+    signUpList: cleanMemberList(event.signUpList).map(function (m) {
+      if (!m.openid) m.openid = openid
+      return m
+    }),
+    askForLeaveList: cleanMemberList(event.askForLeaveList).map(function (m) {
+      if (!m.openid) m.openid = openid
+      return m
+    }),
     referredOpenIds: [openid],
     subscribedForProgress: [],
     subscribedForCancel: [],
@@ -324,13 +338,13 @@ exports.main = async (event, context) => {
   const wxContext = cloud.getWXContext()
   const openid = wxContext.OPENID
   const action = String(event.action || '')
-  // 活动列表与单条活动公开可读；所有写操作必须有微信身份
-  if (action !== 'list' && action !== 'get' && !openid) return fail('无法获取用户身份')
+  // 单条活动按 id 公开可读（供转发邀请页）；列表与所有写操作必须有微信身份
+  if (action !== 'get' && !openid) return fail('无法获取用户身份')
 
   try {
     switch (action) {
       case 'list':
-        return await listAction()
+        return await listAction(openid)
       case 'get':
         return await getAction(event)
       case 'subscribe':

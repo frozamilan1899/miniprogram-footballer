@@ -6,12 +6,12 @@
     </view>
 
     <view wx:if="{{displayActivities.length}}" class="list-header">
-      <text class="list-header__title">筛选出的本地活动</text>
+      <text class="list-header__title">筛选出的我的活动</text>
       <text class="list-header__count">共 {{displayActivities.length}} 场</text>
     </view>
 
     <view wx:if="{{displayActivities.length}}" class="activity-list">
-      <view class="activity-card" wx:for="{{displayActivities}}" wx:key="_id" wx:for-item="item" bindtap="onCardTap" data-id="{{item._id}}" data-canopen="{{item.canOpen}}">
+      <view class="activity-card" wx:for="{{displayActivities}}" wx:key="_id" wx:for-item="item">
         <view class="activity-card__top">
           <text class="activity-card__title">{{item.subject}}</text>
           <text class="activity-status {{item.expired ? 'activity-status--muted' : ''}}">{{item.statusText}}</text>
@@ -27,7 +27,6 @@
             <text class="activity-progress__text">报名 {{item.signUpList.length}}/{{item.expectedCount}} 人</text>
           </view>
           <text wx:else></text>
-          <text class="activity-card__link">{{item.expired ? '回顾 ›' : '查看详情 ›'}}</text>
         </view>
       </view>
     </view>
@@ -37,7 +36,7 @@
         <view class="empty-state__inner"></view>
       </view>
       <view class="empty-state__title">暂无符合条件的本地活动</view>
-      <view class="empty-state__desc">可在「活动」页发布后按距离和时间筛选</view>
+      <view class="empty-state__desc">发布或报名活动后，可按距离和时间筛选</view>
       <view class="empty-state__btn" bindtap="goPublish">去发布活动</view>
     </view>
 
