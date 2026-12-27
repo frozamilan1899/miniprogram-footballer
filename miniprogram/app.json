@@ -23,6 +23,7 @@
     "downloadFile": 10000
   },
   "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents",
   "permission": {
     "scope.userLocation": {
       "desc": "小程序将获取您的位置信息"

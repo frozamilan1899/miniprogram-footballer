@@ -1,10 +1,7 @@
 {
   "navigationBarTitleText": "咱们球场见",
   "usingComponents": {
-    "van-button": "@vant/weapp/button/index",
-    "van-field": "@vant/weapp/field/index",
     "van-tag": "@vant/weapp/tag/index",
-    "van-divider": "@vant/weapp/divider/index",
     "van-notify": "@vant/weapp/notify/index",
     "van-dialog": "@vant/weapp/dialog/index",
     "van-popup": "@vant/weapp/popup/index",
