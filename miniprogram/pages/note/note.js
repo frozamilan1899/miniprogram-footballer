@@ -27,6 +27,14 @@ Page({
   setNameNoteInput: function (event) {
     var inputStr = event.detail && event.detail.value !== undefined ? event.detail.value : event.detail;
     var nameNote = (inputStr && inputStr.length > 0) ? util.trim(inputStr) : '';
+    if (nameNote.length > 20) {
+      this.notify('danger', '备注不能超过 20 个字或字符');
+      var old = this.data.nameNote;
+      this.data.nameNote = old;
+      this.setData({ nameNote: '' });
+      this.setData({ nameNote: old });
+      return;
+    }
     this.data.nameNote = nameNote;
     this.setData({
       nameNote: nameNote
@@ -44,6 +52,10 @@ Page({
   saveAndNaviback: function() {
     if ('' === this.data.nameNote) {
       this.notify('danger', '请填写名称备注');
+      return;
+    }
+    if (this.data.nameNote.length > 20) {
+      this.notify('danger', '备注不能超过 20 个字或字符');
       return;
     }
 

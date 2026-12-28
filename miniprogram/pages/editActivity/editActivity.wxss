@@ -113,21 +113,27 @@
 
 .subject-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
 }
 
 .subject-input {
   flex: 1;
-  height: 46rpx;
+  width: 100%;
+  min-height: 46rpx;
   padding: 0;
   font-size: 32rpx;
   line-height: 46rpx;
   color: #191919;
 }
 
+.subject-placeholder {
+  color: #B0B0B0;
+}
+
 .subject-icon {
   width: 48rpx;
   height: 48rpx;
+  margin-top: 4rpx;
   margin-left: 12rpx;
   flex-shrink: 0;
 }

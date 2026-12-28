@@ -69,7 +69,7 @@ async function upsertFootprint(openid, activity, status, counted) {
   if (!openid || !activity || !activity._id) return
   await ensureFootprints()
   const data = {
-    subject: String(activity.subject || '').slice(0, 60),
+    subject: String(activity.subject || '').slice(0, 100),
     time: Number(activity.time) || 0,
     showTime: String(activity.showTime || '').slice(0, 30),
     venue: String((activity.location && activity.location.name) || '').slice(0, 40),
@@ -229,7 +229,7 @@ async function sendNotifications(existing, kind, detail, excludeOpenid) {
   await activities.doc(existing._id).update({ data: patch })
 
   const templateId = isCancel ? config.templates.cancel : config.templates.progress
-  const subject = String(existing.subject || '').slice(0, 17)
+  const subject = String(existing.subject || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 17)
   const position = String((existing.location && existing.location.name) || '待定场地').slice(0, 17)
   const showTime = String(existing.showTime || '')
   const page = isCancel
@@ -264,10 +264,12 @@ async function sendNotifications(existing, kind, detail, excludeOpenid) {
   }
 }
 
+const SUBJECT_MAX = 100
+
 function buildRecord(event, openid) {
-  const subject = String(event.subject || '').trim().slice(0, 60)
+  const subject = String(event.subject || '').trim()
   const time = cleanNumber(event.time, 0)
-  if (!subject || !time) return null
+  if (!subject || subject.length > SUBJECT_MAX || !time) return null
   const record = {
     _openid: openid,
     subject: subject,
@@ -293,8 +295,10 @@ function buildRecord(event, openid) {
 }
 
 async function createAction(event, openid) {
+  const rawSubject = String(event.subject || '').trim()
+  if (rawSubject.length > SUBJECT_MAX) return fail('活动主题不能超过 100 字')
   const record = buildRecord(event, openid)
-  if (!record) return fail(!String(event.subject || '').trim() ? '请填写活动主题' : '请选择活动时间')
+  if (!record) return fail(!rawSubject ? '请填写活动主题' : '请选择活动时间')
   const res = await activities.add({ data: record })
   const saved = Object.assign({ _id: res._id }, record)
   const joined = cleanMemberList(saved.signUpList).some(function (m) { return m.openid === openid })
@@ -328,8 +332,9 @@ async function updateAction(event, openid) {
 
   const patch = { updateTime: Date.now() }
   if (event.subject !== undefined) {
-    const subject = String(event.subject || '').trim().slice(0, 60)
+    const subject = String(event.subject || '').trim()
     if (!subject) return fail('请填写活动主题')
+    if (subject.length > SUBJECT_MAX) return fail('活动主题不能超过 100 字')
     patch.subject = subject
   }
   if (event.time !== undefined) {

@@ -344,11 +344,13 @@ Page({
   setSubjectInput: function(event) {
     if (!this.guardEditable()) return;
     var inputStr = (event.detail && event.detail.value !== undefined) ? event.detail.value : event.detail;
-    if (inputStr && inputStr.length > 0) {
-      this.data.activityInfo.subject = util.trim(inputStr);
-    } else {
-      this.data.activityInfo.subject = '';
+    var subject = inputStr ? String(inputStr) : '';
+    if (subject.length > 100) {
+      this.notify('danger', '活动主题不能超过 100 字');
+      this.setData({ 'activityInfo.subject': subject.slice(0, 100) });
+      return;
     }
+    this.data.activityInfo.subject = subject;
   },
 
   setSUInput: function(event) {
@@ -397,8 +399,14 @@ Page({
 
   checkRequiredItem: function() {
     // 必须项判空操作
-    if ('' === this.data.activityInfo.subject) {
+    var subject = util.trim(this.data.activityInfo.subject || '');
+    this.data.activityInfo.subject = subject;
+    if ('' === subject) {
       this.notify('danger', '请填写活动主题');
+      return true;
+    }
+    if (subject.length > 100) {
+      this.notify('danger', '活动主题不能超过 100 字');
       return true;
     }
     if ('' === this.data.activityInfo.showTime) {

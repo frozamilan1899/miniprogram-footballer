@@ -50,7 +50,7 @@ exports.main = async function (event) {
       const res = await settings.where({ _openid: openid }).get()
       const doc = res.data && res.data[0]
       return ok(doc ? {
-        nameNote: String(doc.nameNote || '').slice(0, 20),
+        nameNote: String(doc.nameNote || ''),
         locations: cleanLocations(doc.locations),
         preferences: cleanPreferences(doc.preferences)
       } : null)
@@ -58,7 +58,11 @@ exports.main = async function (event) {
 
     if (action === 'save') {
       const patch = { updateTime: Date.now() }
-      if (event.nameNote !== undefined) patch.nameNote = String(event.nameNote || '').slice(0, 20)
+      if (event.nameNote !== undefined) {
+        const note = String(event.nameNote || '').trim()
+        if (note.length > 20) return fail('备注不能超过 20 个字或字符')
+        patch.nameNote = note
+      }
       if (event.locations !== undefined) patch.locations = cleanLocations(event.locations)
       if (event.preferences !== undefined) patch.preferences = cleanPreferences(event.preferences)
 

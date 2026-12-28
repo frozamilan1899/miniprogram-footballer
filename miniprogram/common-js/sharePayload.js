@@ -4,6 +4,10 @@ function clamp(value, max) {
   return str.length > max ? str.slice(0, max) : str;
 }
 
+function singleLine(value) {
+  return String(value === undefined || value === null ? '' : value).replace(/[\r\n]+/g, ' ').trim();
+}
+
 function buildShareQuery(activity, note) {
   var parts = [];
   function add(key, value) {
@@ -12,7 +16,7 @@ function buildShareQuery(activity, note) {
   }
   var location = activity.location || {};
   add('id', activity._id);
-  add('s', clamp(activity.subject, 30));
+  add('s', clamp(singleLine(activity.subject), 30));
   add('t', activity.time);
   add('d', clamp(activity.duration, 8));
   add('n', clamp(location.name, 20));
@@ -34,7 +38,7 @@ function parseShareQuery(options) {
       return String(raw);
     }
   }
-  var subject = read('s');
+  var subject = singleLine(read('s'));
   var time = Number(read('t'));
   if (!subject || !time || isNaN(time)) {
     return null;
@@ -53,7 +57,7 @@ function parseShareQuery(options) {
 }
 
 function buildShareTitle(activity) {
-  var subject = clamp(activity.subject || '足球活动', 18);
+  var subject = clamp(singleLine(activity.subject || '足球活动'), 18);
   var showTime = String(activity.showTime || '');
   var timePart = showTime.length >= 16 ? showTime.slice(5, 16) : showTime;
   var place = clamp((activity.location && activity.location.name) || '', 12);
