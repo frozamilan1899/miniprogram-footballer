@@ -1,6 +1,3 @@
 {
-  "navigationBarTitleText": "咱们球场见",
-  "usingComponents": {
-    "van-divider": "@vant/weapp/divider/index"
-  }
+  "navigationBarTitleText": "咱们球场见"
 }

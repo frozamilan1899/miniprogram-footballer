@@ -3,7 +3,6 @@ const db = app.globalData.db || {};
 const _ = db.command || {};
 
 var util = require('../../common-js/util.js');
-var localActivities = require('../../common-js/localActivities.js');
 var cloudActivities = require('../../common-js/cloudActivities.js');
 
 Page({
@@ -76,13 +75,7 @@ Page({
   },
 
   onShow: function() {
-    var that = this;
-    cloudActivities.syncToCache().then(function () {
-      that.queryAllActivities(that);
-    }).catch(function (err) {
-      console.warn('sync cloud activities failed:', err);
-      that.queryAllActivities(that);
-    });
+    this.loadNearbyActivities();
   },
 
   onUnload: function() {
@@ -93,22 +86,26 @@ Page({
 
   onPullDownRefresh: function() {
     console.log("nearby->onPullDownRefresh");
+    this.loadNearbyActivities();
+  },
+
+  loadNearbyActivities: function () {
     var that = this;
-    cloudActivities.syncToCache().then(function () {
+    cloudActivities.nearby().then(function (list) {
+      that.data.allActivities = Array.isArray(list) ? list : [];
       that.queryAllActivities(that);
-      wx.stopPullDownRefresh();
     }).catch(function (err) {
-      console.warn('sync cloud activities failed:', err);
+      console.warn('load nearby activities failed:', err);
+      that.data.allActivities = [];
       that.queryAllActivities(that);
-      wx.stopPullDownRefresh();
     });
   },
 
   queryAllActivities: function(_this) {
-    // 附近最多展示过去 3 天内的本地活动，以及未来活动
+    // 附近展示他人创建的、过去 3 天内及未来的活动
     var currentTime = (new Date()).getTime();
     var threeDaysAgo = currentTime - 3 * 24 * 60 * 60 * 1000;
-    var allActivities = localActivities.getLocalActivities().filter(function (activity) {
+    var allActivities = (_this.data.allActivities || []).filter(function (activity) {
       return activity.time && activity.time >= threeDaysAgo;
     }).sort(function (a, b) {
       return a.time - b.time;
@@ -230,10 +227,6 @@ Page({
         that.setData({ timeLabel: picked.text });
       }
     });
-  },
-
-  goPublish: function() {
-    wx.navigateTo({ url: '../editActivity/editActivity' });
   },
 
   distanceChanged: function(value) {

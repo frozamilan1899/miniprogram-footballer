@@ -81,6 +81,27 @@ async function listAction(openid) {
   return ok(mine)
 }
 
+// 附近页：返回他人创建的活动（排除自己发布的），时间范围为过去 3 天内及未来
+async function nearbyAction(openid) {
+  const threeDaysAgo = Date.now() - 3 * 24 * 60 * 60 * 1000
+  const _ = db.command
+  const list = []
+  const batch = 100
+  let skip = 0
+  for (let round = 0; round < 10; round++) {
+    const res = await activities.where({ time: _.gte(threeDaysAgo) })
+      .orderBy('time', 'asc').skip(skip).limit(batch).get()
+    const page = res.data || []
+    if (!page.length) break
+    page.forEach(function (act) {
+      if (act._openid !== openid) list.push(act)
+    })
+    skip += page.length
+    if (page.length < batch) break
+  }
+  return ok(list)
+}
+
 async function getAction(event) {
   const id = String(event._id || '').trim()
   if (!id) return fail('缺少活动 ID')
@@ -419,6 +440,8 @@ exports.main = async (event, context) => {
     switch (action) {
       case 'list':
         return await listAction(openid)
+      case 'nearby':
+        return await nearbyAction(openid)
       case 'get':
         return await getAction(event)
       case 'subscribe':

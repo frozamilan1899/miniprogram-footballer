@@ -34,6 +34,11 @@ function get(id) {
   return call('get', { _id: id });
 }
 
+// 附近页独立数据源：他人创建的活动，不写入共享缓存
+function nearby() {
+  return call('nearby');
+}
+
 function myFootprint() {
   return call('myFootprint');
 }
@@ -169,6 +174,7 @@ module.exports = {
   writeCache: writeCache,
   call: call,
   list: list,
+  nearby: nearby,
   get: get,
   myFootprint: myFootprint,
   subscribe: subscribe,

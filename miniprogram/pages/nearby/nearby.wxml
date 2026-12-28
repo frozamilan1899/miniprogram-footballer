@@ -6,7 +6,7 @@
     </view>
 
     <view wx:if="{{displayActivities.length}}" class="list-header">
-      <text class="list-header__title">筛选出的我的活动</text>
+      <text class="list-header__title">附近活动</text>
       <text class="list-header__count">共 {{displayActivities.length}} 场</text>
     </view>
 
@@ -39,11 +39,11 @@
       <view class="empty-state__icon">
         <view class="empty-state__inner"></view>
       </view>
-      <view class="empty-state__title">暂无符合条件的本地活动</view>
-      <view class="empty-state__desc">发布或报名活动后，可按距离和时间筛选</view>
-      <view class="empty-state__btn" bindtap="goPublish">去发布活动</view>
+      <view class="empty-state__title">暂无附近活动</view>
+      <view class="empty-state__desc">其他球友发布的活动会显示在这里</view>
+      <view class="empty-state__btn" bindtap="loadNearbyActivities">刷新看看</view>
     </view>
 
-    <van-divider contentPosition="center">同城聚英豪，绿茵显英姿</van-divider>
+    <van-divider contentPosition="center">同城聚英豪，绿茵显飒姿</van-divider>
   </view>
 </view>
