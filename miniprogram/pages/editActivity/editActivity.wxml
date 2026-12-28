@@ -58,9 +58,8 @@
         <text class="venue-change" wx:if="{{activityInfo.location.name && !expired}}">更换 ›</text>
       </view>
       <view class="venue-address" wx:if="{{activityInfo.location.address}}" bindtap="openLocation">{{activityInfo.location.address}}</view>
-      <map id="map" wx:if="{{activityInfo.location.name}}" longitude="{{activityInfo.location.longitude}}" latitude="{{activityInfo.location.latitude}}" scale="14" markers="{{markers}}" show-compass="true" enable-zoom="false" enable-scroll='{{false}}' bindtap="openLocation">
-        <cover-view wx:if="{{!expired}}" class="map-nav-tip" bindtap="openLocation">点击地图打开微信地图导航 ›</cover-view>
-      </map>
+      <map id="map" wx:if="{{activityInfo.location.name}}" longitude="{{activityInfo.location.longitude}}" latitude="{{activityInfo.location.latitude}}" scale="14" markers="{{markers}}" show-compass="true" enable-zoom="false" enable-scroll='{{false}}' bindtap="openLocation"></map>
+      <view wx:if="{{activityInfo.location.name && !expired}}" class="map-nav-tip" bindtap="openLocation">点击地图打开微信地图导航 ›</view>
     </view>
 
     <view class="form-card">

@@ -214,15 +214,10 @@
 }
 
 .map-nav-tip {
-  position: absolute;
-  left: 16rpx;
-  bottom: 56rpx;
-  padding: 6rpx 12rpx;
-  background: rgba(255, 255, 255, 0.85);
-  border-radius: 4rpx;
-  font-size: 20rpx;
-  line-height: 28rpx;
-  color: #666666;
+  padding: 0 var(--space-md) 12rpx;
+  font-size: 22rpx;
+  line-height: 30rpx;
+  color: #888888;
 }
 
 #map {
