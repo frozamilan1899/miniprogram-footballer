@@ -15,7 +15,7 @@
         </view>
         <text class="menu-item__value menu-item__value--green">选择文件 ›</text>
       </view>
-      <view class="card-hint card-hint--danger">导入会覆盖当前本地数据与云端个人设置，请谨慎操作</view>
+      <view class="card-hint card-hint--danger">导入会覆盖当前本地数据与云端个人设置，并按云端恢复活动列表，请谨慎操作</view>
     </view>
   </view>
 </view>

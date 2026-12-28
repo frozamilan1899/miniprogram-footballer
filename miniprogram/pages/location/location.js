@@ -1,6 +1,7 @@
 const app = getApp();
 const db = app.globalData.db || {};
 const cloudUserSettings = require('../../common-js/cloudUserSettings.js');
+const navigation = require('../../common-js/navigation.js');
 const defaultCoordinate = {
   longitude: 108.95000,
   latitude: 34.26667
@@ -98,7 +99,13 @@ Page({
         })
       }, 500);
     } else {
-      this.notify('primary', '常用位置请从「编辑活动」的场地入口选用');
+      var dataIndex = parseInt(e.currentTarget.dataset.index);
+      var location = this.data.locations[dataIndex];
+      if (!location) {
+        this.notify('warning', '未找到该常用位置');
+        return;
+      }
+      navigation.openNavigation(location.location);
     }
   },
 

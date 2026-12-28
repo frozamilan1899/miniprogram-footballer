@@ -163,12 +163,10 @@
   font-weight: 500;
 }
 
-.expected-arrow {
-  margin-left: 4rpx;
-  font-size: 32rpx;
-  line-height: 46rpx;
-  color: #07C160;
-  font-weight: 500;
+.expected-wrap--muted .expected-input,
+.expected-wrap--muted .expected-unit {
+  color: #888888;
+  font-weight: 400;
 }
 
 .field-hint {

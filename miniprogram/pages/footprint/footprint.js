@@ -139,11 +139,13 @@ Page({
   },
 
   savePoster: function () {
+    var that = this;
     var posterPath = this.data.posterPath;
     if (!posterPath) return;
     wx.saveImageToPhotosAlbum({
       filePath: posterPath,
       success: function () {
+        that.setData({ showPoster: false });
         wx.showToast({ title: '海报已保存到相册', icon: 'success' });
       },
       fail: function (err) {

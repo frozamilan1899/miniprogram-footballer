@@ -84,7 +84,7 @@ Page({
     const that = this;
     wx.showModal({
       title: '清空全部数据',
-      content: '将清空本地与云端全部数据：您发布的活动、您在其他活动中的报名/请假记录、备注、常用位置与偏好设置，且无法恢复，确认清空？',
+      content: '将清空本地与云端数据：您发布的活动、备注、常用位置与偏好设置；他人活动及您的报名记录不受影响，确认清空？',
       confirmColor: '#FA5151',
       confirmText: '确认清空',
       success: function (res) {

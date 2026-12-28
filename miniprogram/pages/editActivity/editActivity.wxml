@@ -41,10 +41,9 @@
 
       <view class="field-block field-block--inline field-block--last">
         <view class="field-label">参与人数</view>
-        <view class="expected-wrap">
+        <view class="expected-wrap {{expired ? 'expected-wrap--muted' : ''}}">
           <input class="expected-input" type="number" value="{{expectedCountInput}}" placeholder="选填" placeholder-class="expected-placeholder" disabled="{{expired}}" bindinput="onExpectedCountInput" />
           <text class="expected-unit" wx:if="{{expectedCountInput}}">人</text>
-          <text class="expected-arrow">›</text>
         </view>
       </view>
       <view class="field-hint">填写后活动卡片显示「报名 6/11」进度</view>
@@ -59,7 +58,7 @@
         <text class="venue-change" wx:if="{{activityInfo.location.name && !expired}}">更换 ›</text>
       </view>
       <view class="venue-address" wx:if="{{activityInfo.location.address}}" bindtap="openLocation">{{activityInfo.location.address}}</view>
-      <map id="map" wx:if="{{activityInfo.location.name}}" longitude="{{activityInfo.location.longitude}}" latitude="{{activityInfo.location.latitude}}" scale="14" markers="{{markers}}" show-compass="true" enable-zoom="false" enable-scroll='{{false}}'></map>
+      <map id="map" wx:if="{{activityInfo.location.name}}" longitude="{{activityInfo.location.longitude}}" latitude="{{activityInfo.location.latitude}}" scale="14" markers="{{markers}}" show-compass="true" enable-zoom="false" enable-scroll='{{false}}' bindtap="openLocation"></map>
     </view>
 
     <view class="form-card">

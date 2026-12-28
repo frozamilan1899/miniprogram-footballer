@@ -76,7 +76,7 @@ Page({
             }
             wx.showModal({
               title: '导入数据恢复',
-              content: '导入会覆盖当前本地数据与云端个人设置，确认恢复？',
+              content: '导入会覆盖当前本地数据与云端个人设置，并按云端恢复活动列表，确认恢复？',
               confirmColor: '#FA5151',
               confirmText: '确认导入',
               success: function (confirmRes) {
@@ -91,13 +91,27 @@ Page({
                   that.syncAppGlobal();
                   wx.showToast({ title: '数据已恢复', icon: 'success' });
                 };
+                const syncActivities = function () {
+                  if (!cloudActivities.isCloudReady()) return Promise.resolve();
+                  const cached = wx.getStorageSync('footballer_local_activities') || [];
+                  const hasLocalOnly = Array.isArray(cached) && cached.some(function (a) {
+                    return a && String(a._id || '').indexOf('local_act_') === 0;
+                  });
+                  // 离线活动上云并刷新缓存；云端活动以云端为准重新拉取
+                  const task = hasLocalOnly
+                    ? cloudActivities.importLocalActivities()
+                    : cloudActivities.syncToCache();
+                  return task.catch(function (err) {
+                    console.warn('restore activities failed:', err);
+                  });
+                };
                 if (cloudActivities.isCloudReady()) {
                   wx.showLoading({ title: '恢复中...' });
                   cloudUserSettings.saveSettings({
                     nameNote: wx.getStorageSync('footballer_name_note') || '',
                     locations: wx.getStorageSync('footballer_locations') || [],
                     preferences: localSettings.getPreferences()
-                  }).then(function () {
+                  }).then(syncActivities).then(function () {
                     wx.hideLoading();
                     finish();
                   }).catch(function (err) {

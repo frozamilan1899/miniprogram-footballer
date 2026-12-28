@@ -322,7 +322,7 @@ async function removeMemberAction(event, openid) {
   return ok(Object.assign({}, existing, patch))
 }
 
-// 清空当前用户的全部云端活动数据：删除自己创建的活动；从他人活动中移除自己的报名/请假与订阅记录（不删他人活动）
+// 清空当前用户创建的云端活动；不改他人活动文档，避免影响他人足迹统计
 async function clearMineAction(openid) {
   let deleted = 0
   let skip = 0
@@ -337,49 +337,7 @@ async function clearMineAction(openid) {
     skip += list.length
     if (list.length < 100) break
   }
-
-  let cleaned = 0
-  skip = 0
-  while (true) {
-    const res = await activities.orderBy('updateTime', 'desc').skip(skip).limit(100).get()
-    const list = res.data || []
-    if (!list.length) break
-    for (const act of list) {
-      const oldSignUp = cleanMemberList(act.signUpList)
-      const oldAsk = cleanMemberList(act.askForLeaveList)
-      const oldReferred = Array.isArray(act.referredOpenIds) ? act.referredOpenIds : []
-      const oldProgress = Array.isArray(act.subscribedForProgress) ? act.subscribedForProgress : []
-      const oldCancel = Array.isArray(act.subscribedForCancel) ? act.subscribedForCancel : []
-      const oldSubs = Array.isArray(act.subscribedOpenIds) ? act.subscribedOpenIds : []
-      const signUpList = oldSignUp.filter(function (m) { return m.openid !== openid })
-      const askForLeaveList = oldAsk.filter(function (m) { return m.openid !== openid })
-      const referredOpenIds = oldReferred.filter(function (o) { return o !== openid })
-      const subscribedForProgress = oldProgress.filter(function (o) { return o !== openid })
-      const subscribedForCancel = oldCancel.filter(function (o) { return o !== openid })
-      const subscribedOpenIds = oldSubs.filter(function (o) { return o !== openid })
-      const changed = signUpList.length !== oldSignUp.length ||
-        askForLeaveList.length !== oldAsk.length ||
-        referredOpenIds.length !== oldReferred.length ||
-        subscribedForProgress.length !== oldProgress.length ||
-        subscribedForCancel.length !== oldCancel.length ||
-        subscribedOpenIds.length !== oldSubs.length
-      if (changed) {
-        // 不修改 updateTime，避免影响分页与其他活动的排序
-        await activities.doc(act._id).update({ data: {
-          signUpList: signUpList,
-          askForLeaveList: askForLeaveList,
-          referredOpenIds: referredOpenIds,
-          subscribedForProgress: subscribedForProgress,
-          subscribedForCancel: subscribedForCancel,
-          subscribedOpenIds: subscribedOpenIds
-        } })
-        cleaned++
-      }
-    }
-    skip += list.length
-    if (list.length < 100) break
-  }
-  return ok({ deleted: deleted, cleaned: cleaned })
+  return ok({ deleted: deleted })
 }
 
 async function footprintAction(openid) {

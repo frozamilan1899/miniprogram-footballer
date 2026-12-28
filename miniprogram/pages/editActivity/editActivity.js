@@ -5,6 +5,7 @@ var cloudActivities = require('../../common-js/cloudActivities.js');
 var localSettings = require('../../common-js/localSettings.js');
 var sharePayload = require('../../common-js/sharePayload.js');
 var cloudConfig = require('../../common-js/cloudConfig.js');
+var navigation = require('../../common-js/navigation.js');
 
 import Notify from '../../miniprogram_npm/@vant/weapp/notify/notify';
 import Dialog from '../../miniprogram_npm/@vant/weapp/dialog/dialog';
@@ -717,11 +718,8 @@ Page({
   },
 
   openLocation: function(e) {
-    var that = this;
-    wx.openLocation({
-      latitude: that.data.currentLocation.latitude,
-      longitude: that.data.currentLocation.longitude,
-    })
+    if (this.data.expired) return;
+    navigation.openNavigation(this.data.activityInfo.location || this.data.currentLocation);
   },
 
   setLocation: function(_this, location) {
