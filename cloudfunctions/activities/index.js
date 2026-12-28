@@ -494,12 +494,31 @@ async function footprintAction(openid) {
     }
   })
 
+  // 我发布的活动及其收到的报名/请假人次，基于云端权威数据
+  let published = 0
+  let receivedSignUps = 0
+  let receivedLeaves = 0
+  for (let round = 0; round < 20; round++) {
+    const res = await activities.where({ _openid: openid }).skip(round * 100).limit(100).get()
+    const list = res.data || []
+    if (!list.length) break
+    list.forEach(function (act) {
+      published++
+      receivedSignUps += cleanMemberList(act.signUpList).length
+      receivedLeaves += cleanMemberList(act.askForLeaveList).length
+    })
+    if (list.length < 100) break
+  }
+
   return ok({
     totalJoined: totalJoined,
     yearJoined: yearJoined,
     totalLeave: totalLeave,
     venueCount: Object.keys(venues).length,
     hosted: hosted,
+    published: published,
+    receivedSignUps: receivedSignUps,
+    receivedLeaves: receivedLeaves,
     records: records
   })
 }

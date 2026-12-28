@@ -1,5 +1,4 @@
 const cloudActivities = require('../../common-js/cloudActivities.js');
-const localSettings = require('../../common-js/localSettings.js');
 
 Page({
   data: {
@@ -22,16 +21,6 @@ Page({
 
   onShow: function () {
     this.loadFootprint();
-    this.refreshActivityStats();
-  },
-
-  refreshActivityStats: function () {
-    var that = this;
-    cloudActivities.syncToCache().then(function () {
-      that.setData({ activityStats: localSettings.getActivityStats() });
-    }).catch(function () {
-      that.setData({ activityStats: localSettings.getActivityStats() });
-    });
   },
 
   onPullDownRefresh: function () {
@@ -59,6 +48,11 @@ Page({
           totalLeave: (data && data.totalLeave) || 0,
           venueCount: (data && data.venueCount) || 0,
           hosted: (data && data.hosted) || 0
+        },
+        activityStats: {
+          published: (data && data.published) || 0,
+          signUps: (data && data.receivedSignUps) || 0,
+          leaves: (data && data.receivedLeaves) || 0
         }
       });
     }).catch(function (err) {
