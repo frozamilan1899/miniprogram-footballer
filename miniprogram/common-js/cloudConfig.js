@@ -1,5 +1,5 @@
 // 云开发环境配置：切换环境或升级套餐时只需改这一处，不要在业务代码里硬编码环境 ID
-const localVersion = '2.0.1.0';
+const localVersion = '2.0.1.9';
 
 // 正式版读取线上版本号；开发版/体验版微信不返回版本号，回退到本地声明版本
 function getAppVersion() {
