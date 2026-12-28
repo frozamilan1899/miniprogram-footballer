@@ -55,9 +55,19 @@ async function getById(id) {
   return res.data
 }
 
+let footprintsReady = false
+async function ensureFootprints() {
+  if (footprintsReady) return
+  try {
+    await db.createCollection('footprints')
+  } catch (e) {}
+  footprintsReady = true
+}
+
 // 个人足迹快照：与活动文档解耦，活动被删除不影响参与者历史足迹
 async function upsertFootprint(openid, activity, status, counted) {
   if (!openid || !activity || !activity._id) return
+  await ensureFootprints()
   const data = {
     subject: String(activity.subject || '').slice(0, 60),
     time: Number(activity.time) || 0,
@@ -82,6 +92,7 @@ async function upsertFootprint(openid, activity, status, counted) {
 
 async function removeFootprint(openid, activityId) {
   if (!openid || !activityId) return
+  await ensureFootprints()
   const res = await footprints.where({ _openid: openid, activityId: activityId }).get()
   for (const doc of (res.data || [])) {
     await footprints.doc(doc._id).remove()
@@ -425,6 +436,7 @@ async function clearMineAction(openid) {
     }
     if (list.length < 100) break
   }
+  await ensureFootprints()
   let clearedFootprints = 0
   for (let round = 0; round < 30; round++) {
     const res = await footprints.where({ _openid: openid }).limit(100).get()
@@ -440,6 +452,7 @@ async function clearMineAction(openid) {
 }
 
 async function footprintAction(openid) {
+  await ensureFootprints()
   const all = []
   for (let round = 0; round < 10; round++) {
     const res = await footprints.where({ _openid: openid })
