@@ -107,7 +107,7 @@ Page({
           }).catch(function (err) {
             wx.hideLoading();
             console.warn('clear all cloud data failed:', err);
-            finish();
+            wx.showToast({ title: '清空失败，请重试', icon: 'none' });
           });
         } else {
           finish();

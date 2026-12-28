@@ -81,6 +81,11 @@ Page({
               confirmText: '确认导入',
               success: function (confirmRes) {
                 if (!confirmRes.confirm) return;
+                const backupNote = String((parsed.storage && parsed.storage.footballer_name_note) || '').trim();
+                if (backupNote.length > 20) {
+                  wx.showToast({ title: '备注超过 20 字', icon: 'none' });
+                  return;
+                }
                 const ok = localSettings.applyBackupData(parsed);
                 if (!ok) {
                   wx.showToast({ title: '导入失败', icon: 'none' });
@@ -107,17 +112,24 @@ Page({
                 };
                 if (cloudActivities.isCloudReady()) {
                   wx.showLoading({ title: '恢复中...' });
-                  cloudUserSettings.saveSettings({
+                  const settingsTask = cloudUserSettings.saveSettings({
                     nameNote: wx.getStorageSync('footballer_name_note') || '',
                     locations: wx.getStorageSync('footballer_locations') || [],
                     preferences: localSettings.getPreferences()
-                  }).then(syncActivities).then(function () {
-                    wx.hideLoading();
-                    finish();
-                  }).catch(function (err) {
-                    wx.hideLoading();
+                  }).then(function () { return true; }).catch(function (err) {
                     console.warn('sync restored settings to cloud failed:', err);
-                    finish();
+                    return false;
+                  });
+                  const activitiesTask = syncActivities().then(function () { return true; }).catch(function () {
+                    return false;
+                  });
+                  Promise.all([settingsTask, activitiesTask]).then(function (results) {
+                    wx.hideLoading();
+                    if (!results[0]) {
+                      wx.showToast({ title: '配置同步失败', icon: 'none' });
+                    } else {
+                      finish();
+                    }
                   });
                 } else {
                   finish();
