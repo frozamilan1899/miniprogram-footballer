@@ -9,7 +9,8 @@ Page({
 
   data: {
     nameNote: '',
-    previousPage: ''
+    previousPage: '',
+    saving: false
   },
 
   onLoad: function (options) {
@@ -50,6 +51,7 @@ Page({
   },
 
   saveAndNaviback: function() {
+    if (this.data.saving) return;
     if ('' === this.data.nameNote) {
       this.notify('danger', '请填写名称备注');
       return;
@@ -59,31 +61,45 @@ Page({
       return;
     }
 
-    cloudUserSettings.saveField('nameNote', this.data.nameNote);
-    if ('editActivity' == this.data.previousPage || 'mine' == this.data.previousPage) {
-      let pages = getCurrentPages();
-      if (pages.length >= 2) {
-        let prevPage = pages[pages.length - 2];
-        prevPage.data.nameNote = this.data.nameNote;
+    const that = this;
+    const note = this.data.nameNote;
+    this.setData({ saving: true });
+    cloudUserSettings.saveField('nameNote', note).then(function () {
+      that.setData({ saving: false });
+      if ('editActivity' == that.data.previousPage || 'mine' == that.data.previousPage) {
+        let pages = getCurrentPages();
+        if (pages.length >= 2) {
+          let prevPage = pages[pages.length - 2];
+          prevPage.data.nameNote = note;
+        }
       }
-    }
-    wx.navigateBack({
-      delta: 1
+      wx.navigateBack({ delta: 1 });
+    }).catch(function (err) {
+      that.setData({ saving: false });
+      console.warn('save name note failed:', err);
+      that.notify('danger', (err && err.message) || '保存失败，请重试');
     });
   },
 
   deleteAndNaviback: function () {
-    cloudUserSettings.saveField('nameNote', '');
-    this.data.nameNote = '';
-    if ('mine' == this.data.previousPage) {
-      let pages = getCurrentPages();
-      if (pages.length >= 2) {
-        let prevPage = pages[pages.length - 2];
-        prevPage.data.nameNote = '我的备注';
+    if (this.data.saving) return;
+    const that = this;
+    this.setData({ saving: true });
+    cloudUserSettings.saveField('nameNote', '').then(function () {
+      that.setData({ saving: false });
+      that.data.nameNote = '';
+      if ('mine' == that.data.previousPage) {
+        let pages = getCurrentPages();
+        if (pages.length >= 2) {
+          let prevPage = pages[pages.length - 2];
+          prevPage.data.nameNote = '我的备注';
+        }
       }
-    }
-    wx.navigateBack({
-      delta: 1
+      wx.navigateBack({ delta: 1 });
+    }).catch(function (err) {
+      that.setData({ saving: false });
+      console.warn('delete name note failed:', err);
+      that.notify('danger', (err && err.message) || '删除失败，请重试');
     });
   },
 

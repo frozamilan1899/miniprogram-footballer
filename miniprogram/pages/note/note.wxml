@@ -18,6 +18,6 @@
   </view>
 
   <view class="bottom-bar">
-    <button class="submit-btn" bindtap="saveAndNaviback">保存</button>
+    <button class="submit-btn" disabled="{{saving}}" bindtap="saveAndNaviback">{{saving ? '保存中...' : '保存'}}</button>
   </view>
 </view>

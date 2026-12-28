@@ -104,10 +104,14 @@ Page({
       defaultExpectedCount: this.data.defaultExpectedCount,
       useFirstLocationAsDefault: this.data.useFirstLocationAsDefault
     };
-    cloudUserSettings.saveField('preferences', prefs);
-    wx.showToast({ title: '设置已保存', icon: 'success' });
-    setTimeout(function () {
-      wx.navigateBack({ delta: 1 });
-    }, 600);
+    cloudUserSettings.saveField('preferences', prefs).then(function () {
+      wx.showToast({ title: '设置已保存', icon: 'success' });
+      setTimeout(function () {
+        wx.navigateBack({ delta: 1 });
+      }, 300);
+    }).catch(function (err) {
+      console.warn('save preferences failed:', err);
+      wx.showToast({ title: '保存失败，请重试', icon: 'none' });
+    });
   }
 });
