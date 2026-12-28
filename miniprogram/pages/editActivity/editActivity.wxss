@@ -180,9 +180,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 124rpx;
+  min-height: 74rpx;
   margin: 0 var(--space-md) 8rpx;
-  padding: 16rpx 20rpx;
+  padding: 8rpx 20rpx;
   background: #E8F8EE;
   border-radius: var(--radius-sm);
   box-sizing: border-box;
@@ -214,10 +214,16 @@
 }
 
 .map-nav-tip {
-  padding: 12rpx var(--space-md) 16rpx;
+  padding: 6rpx var(--space-md) 16rpx;
   font-size: 22rpx;
   line-height: 30rpx;
   color: #888888;
+}
+
+#map {
+  display: block;
+  width: 100%;
+  height: 650rpx;
 }
 
 .list-hint {
