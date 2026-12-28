@@ -89,6 +89,10 @@ Page({
     this.loadNearbyActivities();
   },
 
+  onRefreshTap: function () {
+    wx.startPullDownRefresh({});
+  },
+
   loadNearbyActivities: function () {
     var that = this;
     cloudActivities.nearby().then(function (list) {
@@ -98,6 +102,7 @@ Page({
       console.warn('load nearby activities failed:', err);
       that.data.allActivities = [];
       that.queryAllActivities(that);
+      wx.showToast({ title: '刷新失败', icon: 'none' });
     });
   },
 
