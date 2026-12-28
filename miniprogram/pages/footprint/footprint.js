@@ -47,7 +47,15 @@ Page({
 
   loadFootprint: function () {
     var that = this;
-    return cloudActivities.myFootprint().then(function (data) {
+    // 首次进入时把现存活动中的个人参与历史迁移到 footprints 集合，仅执行一次
+    var prepare = wx.getStorageSync('footballer_footprint_backfilled')
+      ? Promise.resolve()
+      : cloudActivities.backfillFootprints().then(function () {
+          wx.setStorageSync('footballer_footprint_backfilled', true);
+        }).catch(function () {});
+    return prepare.then(function () {
+      return cloudActivities.myFootprint();
+    }).then(function (data) {
       var records = (data && data.records) ? data.records : [];
       records.forEach(function (item) {
         var showTime = String(item.showTime || '');

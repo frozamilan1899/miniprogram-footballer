@@ -26,32 +26,46 @@ function call(action, data) {
   });
 }
 
-function list() {
-  return call('list');
+// 首页真分页：每次从云端按 20 条拉取，返回 { items, hasMore, total }
+function list(options) {
+  return call('list', options || {});
 }
 
 function get(id) {
   return call('get', { _id: id });
 }
 
-// 附近页独立数据源：他人创建的活动，不写入共享缓存
-function nearby() {
-  return call('nearby');
+// 附近页真分页：云端按距离/时间筛选后返回 { items, hasMore, total }
+function nearby(options) {
+  return call('nearby', options || {});
 }
 
 function myFootprint() {
   return call('myFootprint');
 }
 
+function backfillFootprints() {
+  return call('backfillFootprints');
+}
+
 function subscribe(id, options) {
   return call('subscribe', Object.assign({ _id: id }, options || {}));
 }
 
-// 从云端拉取全量活动并刷新本地缓存
+// 分页拉取全量活动写入本地缓存（供离线展示与统计）
 function syncToCache() {
-  return list().then(function (activities) {
-    return writeCache(activities);
-  });
+  const all = [];
+  function load(skip) {
+    return list({ skip: skip, limit: 100 }).then(function (res) {
+      const items = (res && res.items) || [];
+      all.push.apply(all, items);
+      if (res && res.hasMore && items.length && all.length < 2000) {
+        return load(skip + items.length);
+      }
+      return writeCache(all);
+    });
+  }
+  return load(0);
 }
 
 function create(activity) {
@@ -188,6 +202,7 @@ module.exports = {
   nearby: nearby,
   get: get,
   myFootprint: myFootprint,
+  backfillFootprints: backfillFootprints,
   subscribe: subscribe,
   syncToCache: syncToCache,
   create: create,

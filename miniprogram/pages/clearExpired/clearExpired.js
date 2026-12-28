@@ -84,13 +84,14 @@ Page({
     const that = this;
     wx.showModal({
       title: '清空全部数据',
-      content: '将清空本地与云端数据：您发布的活动、备注、常用位置与偏好设置；他人活动及您的报名记录不受影响，确认清空？',
+      content: '将清空本地与云端数据：您发布的活动、个人足迹、备注、常用位置与偏好设置；他人活动与足迹不受影响，确认清空？',
       confirmColor: '#FA5151',
       confirmText: '确认清空',
       success: function (res) {
         if (!res.confirm) return;
         const finish = function () {
           localSettings.clearAllLocalData();
+          wx.setStorageSync('footballer_footprint_backfilled', true);
           that.syncAppGlobal(true);
           that.refreshStats();
           wx.showToast({ title: '已清空数据', icon: 'success' });

@@ -16,6 +16,7 @@ Page({
     activities: [],
     visibleActivities: [],
     visibleCount: 20,
+    totalCount: 0,
     hasMoreActivities: false,
     activeCount: 0,
     dataLoaded: false,
@@ -65,17 +66,11 @@ Page({
     });
   },
 
-  onQuery: function(_this) {
-    _this.queryAvatarUrl(_this);
-    var activities = localActivities.getLocalActivities();
+  decorateActivities: function (activities) {
     var currentTime = new Date().getTime();
     var weekNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-    var activeCount = 0;
     for (let i = 0; i < activities.length; i++) {
       activities[i].expired = currentTime > activities[i].time;
-      if (!activities[i].expired) {
-        activeCount++;
-      }
       var showParts = (activities[i].showTime || '').split(' ');
       var dateParts = (showParts[0] || '').split('-');
       activities[i].dateBadge = dateParts.length === 3
@@ -94,27 +89,50 @@ Page({
         ? Math.min(100, Math.round(signed / expected * 100))
         : 0;
     }
-    const visibleCount = _this.data.visibleCount || 20;
-    _this.data.activities = activities;
-    _this.data.dataLoaded = true;
-    _this.setData({
-      activities: activities,
-      visibleActivities: activities.slice(0, visibleCount),
-      hasMoreActivities: activities.length > visibleCount,
-      activeCount: activeCount,
-      dataLoaded: true
+    return activities;
+  },
+
+  onQuery: function(_this) {
+    _this.queryAvatarUrl(_this);
+    _this.loadActivitiesPage(0, true).then(function () {
+      wx.stopPullDownRefresh();
     });
-    wx.stopPullDownRefresh();
+  },
+
+  loadActivitiesPage: function (skip, replace) {
+    var that = this;
+    return cloudActivities.list({ skip: skip, limit: 20 }).then(function (res) {
+      var items = (res && res.items) || [];
+      var merged = replace ? items : (that.data.activities || []).concat(items);
+      var decorated = that.decorateActivities(merged);
+      that.data.activities = decorated;
+      that.setData({
+        activities: decorated,
+        visibleActivities: decorated,
+        hasMoreActivities: !!(res && res.hasMore),
+        totalCount: (res && res.total) || decorated.length,
+        activeCount: decorated.filter(function (a) { return !a.expired; }).length,
+        dataLoaded: true
+      });
+    }).catch(function (err) {
+      console.warn('load activities page failed:', err);
+      var cached = that.decorateActivities(localActivities.getLocalActivities());
+      var shown = replace ? cached.slice(0, 20) : cached;
+      that.data.activities = shown;
+      that.setData({
+        activities: shown,
+        visibleActivities: shown,
+        hasMoreActivities: false,
+        totalCount: cached.length,
+        activeCount: shown.filter(function (a) { return !a.expired; }).length,
+        dataLoaded: true
+      });
+    });
   },
 
   onReachBottom: function () {
     if (!this.data.hasMoreActivities) return;
-    const nextCount = (this.data.visibleCount || 20) + 20;
-    this.setData({
-      visibleCount: nextCount,
-      visibleActivities: this.data.activities.slice(0, nextCount),
-      hasMoreActivities: this.data.activities.length > nextCount
-    });
+    this.loadActivitiesPage((this.data.activities || []).length, false);
   },
 
   onCellClose(e) {

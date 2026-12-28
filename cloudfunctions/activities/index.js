@@ -7,6 +7,7 @@ cloud.init({
 
 const db = cloud.database()
 const activities = db.collection('activities')
+const footprints = db.collection('footprints')
 const config = require('./config.js')
 
 function fail(message) {
@@ -54,13 +55,57 @@ async function getById(id) {
   return res.data
 }
 
-// 列表只返回与自己相关的活动：我发布的 + 我报名或请假的；分批扫描避免单次 100 条上限漏数据
-async function listAction(openid) {
+// 个人足迹快照：与活动文档解耦，活动被删除不影响参与者历史足迹
+async function upsertFootprint(openid, activity, status, counted) {
+  if (!openid || !activity || !activity._id) return
+  const data = {
+    subject: String(activity.subject || '').slice(0, 60),
+    time: Number(activity.time) || 0,
+    showTime: String(activity.showTime || '').slice(0, 30),
+    venue: String((activity.location && activity.location.name) || '').slice(0, 40),
+    status: status,
+    counted: counted !== false,
+    hosted: activity._openid === openid,
+    updateTime: Date.now()
+  }
+  const res = await footprints.where({ _openid: openid, activityId: activity._id }).get()
+  if (res.data && res.data.length) {
+    await footprints.doc(res.data[0]._id).update({ data: data })
+  } else {
+    await footprints.add({ data: Object.assign({
+      _openid: openid,
+      activityId: activity._id,
+      createTime: data.updateTime
+    }, data) })
+  }
+}
+
+async function removeFootprint(openid, activityId) {
+  if (!openid || !activityId) return
+  const res = await footprints.where({ _openid: openid, activityId: activityId }).get()
+  for (const doc of (res.data || [])) {
+    await footprints.doc(doc._id).remove()
+  }
+}
+
+function haversineKm(lat1, lng1, lat2, lng2) {
+  const toRad = function (d) { return d * Math.PI / 180 }
+  const dLat = toRad(lat2 - lat1)
+  const dLng = toRad(lng2 - lng1)
+  const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2)
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+
+// 列表只返回与自己相关的活动：我发布的 + 我报名或请假的；分批扫描后按页返回
+async function listAction(openid, event) {
+  const skip = Math.max(0, parseInt(event.skip, 10) || 0)
+  const limit = Math.min(100, Math.max(1, parseInt(event.limit, 10) || 20))
   const mine = []
   const batch = 100
-  let skip = 0
-  for (let round = 0; round < 10; round++) {
-    const res = await activities.orderBy('updateTime', 'desc').skip(skip).limit(batch).get()
+  let scanSkip = 0
+  for (let round = 0; round < 20; round++) {
+    const res = await activities.orderBy('updateTime', 'desc').skip(scanSkip).limit(batch).get()
     const list = res.data || []
     if (!list.length) break
     list.forEach(function (act) {
@@ -75,31 +120,52 @@ async function listAction(openid) {
         mine.push(act)
       }
     })
-    skip += list.length
+    scanSkip += list.length
     if (list.length < batch) break
   }
-  return ok(mine)
+  return ok({
+    items: mine.slice(skip, skip + limit),
+    hasMore: skip + limit < mine.length,
+    total: mine.length
+  })
 }
 
-// 附近页：返回他人创建的活动（排除自己发布的），时间范围为过去 3 天内及未来
-async function nearbyAction(openid) {
-  const threeDaysAgo = Date.now() - 3 * 24 * 60 * 60 * 1000
+// 附近页：返回他人创建的活动（排除自己发布的），云端按距离/时间筛选后按页返回
+async function nearbyAction(openid, event) {
+  const skip = Math.max(0, parseInt(event.skip, 10) || 0)
+  const limit = Math.min(100, Math.max(1, parseInt(event.limit, 10) || 20))
+  const now = Date.now()
+  const threeDaysAgo = now - 3 * 24 * 60 * 60 * 1000
+  const distance = cleanNumber(event.distance, 0)
+  const intervalTime = cleanNumber(event.intervalTime, 0)
+  const lat = cleanNumber(event.lat, 0)
+  const lng = cleanNumber(event.lng, 0)
   const _ = db.command
   const list = []
   const batch = 100
-  let skip = 0
-  for (let round = 0; round < 10; round++) {
+  let scanSkip = 0
+  for (let round = 0; round < 20; round++) {
     const res = await activities.where({ time: _.gte(threeDaysAgo) })
-      .orderBy('time', 'asc').skip(skip).limit(batch).get()
+      .orderBy('time', 'asc').skip(scanSkip).limit(batch).get()
     const page = res.data || []
     if (!page.length) break
     page.forEach(function (act) {
-      if (act._openid !== openid) list.push(act)
+      if (act._openid === openid) return
+      if (intervalTime > 0 && act.time - now > intervalTime) return
+      const loc = act.location || {}
+      const dist = haversineKm(lat, lng, cleanNumber(loc.latitude, 0), cleanNumber(loc.longitude, 0))
+      if (distance > 0 && dist > distance) return
+      act.distToLoc = dist.toFixed(2)
+      list.push(act)
     })
-    skip += page.length
+    scanSkip += page.length
     if (page.length < batch) break
   }
-  return ok(list)
+  return ok({
+    items: list.slice(skip, skip + limit),
+    hasMore: skip + limit < list.length,
+    total: list.length
+  })
 }
 
 async function getAction(event) {
@@ -219,7 +285,10 @@ async function createAction(event, openid) {
   const record = buildRecord(event, openid)
   if (!record) return fail(!String(event.subject || '').trim() ? '请填写活动主题' : '请选择活动时间')
   const res = await activities.add({ data: record })
-  return ok(Object.assign({ _id: res._id }, record))
+  const saved = Object.assign({ _id: res._id }, record)
+  const joined = cleanMemberList(saved.signUpList).some(function (m) { return m.openid === openid })
+  await upsertFootprint(openid, saved, joined ? '已报名' : '我发起', joined)
+  return ok(saved)
 }
 
 // 批量导入本地活动：一次云函数调用写入多场，避免逐条调用的网络往返开销
@@ -230,7 +299,10 @@ async function importBatchAction(event, openid) {
     const record = buildRecord(item, openid)
     if (!record) continue
     const res = await activities.add({ data: record })
-    created.push(Object.assign({ _id: res._id }, record))
+    const saved = Object.assign({ _id: res._id }, record)
+    const joined = cleanMemberList(saved.signUpList).some(function (m) { return m.openid === openid })
+    await upsertFootprint(openid, saved, joined ? '已报名' : '我发起', joined)
+    created.push(saved)
   }
   return ok({ created: created })
 }
@@ -305,6 +377,7 @@ async function memberAction(event, openid, targetField) {
   }
   await activities.doc(id).update({ data: patch })
   const saved = Object.assign({}, existing, patch)
+  await upsertFootprint(openid, saved, targetField === 'signUpList' ? '已报名' : '请假', true)
   await sendNotifications(saved, 'progress', (targetField === 'signUpList' ? '报名' : '请假') + '：' + content, openid)
   return ok(saved)
 }
@@ -335,62 +408,77 @@ async function removeMemberAction(event, openid) {
     updateTime: Date.now()
   }
   await activities.doc(id).update({ data: patch })
+  if (targetOpenId) await removeFootprint(targetOpenId, id)
   return ok(Object.assign({}, existing, patch))
 }
 
-// 清空当前用户创建的云端活动；不改他人活动文档，避免影响他人足迹统计
+// 清空当前用户创建的云端活动与自己的足迹；不改他人活动文档与他人足迹
 async function clearMineAction(openid) {
   let deleted = 0
-  let skip = 0
-  while (true) {
-    const res = await activities.where({ _openid: openid }).skip(skip).limit(100).get()
+  for (let round = 0; round < 30; round++) {
+    const res = await activities.where({ _openid: openid }).limit(100).get()
     const list = res.data || []
     if (!list.length) break
     for (const act of list) {
       await activities.doc(act._id).remove()
       deleted++
     }
-    skip += list.length
     if (list.length < 100) break
   }
-  return ok({ deleted: deleted })
+  let clearedFootprints = 0
+  for (let round = 0; round < 30; round++) {
+    const res = await footprints.where({ _openid: openid }).limit(100).get()
+    const list = res.data || []
+    if (!list.length) break
+    for (const fp of list) {
+      await footprints.doc(fp._id).remove()
+      clearedFootprints++
+    }
+    if (list.length < 100) break
+  }
+  return ok({ deleted: deleted, clearedFootprints: clearedFootprints })
 }
 
 async function footprintAction(openid) {
-  const res = await activities.orderBy('time', 'desc').limit(100).get()
+  const all = []
+  for (let round = 0; round < 10; round++) {
+    const res = await footprints.where({ _openid: openid })
+      .orderBy('time', 'desc').skip(round * 100).limit(100).get()
+    const list = res.data || []
+    if (!list.length) break
+    all.push.apply(all, list)
+    if (list.length < 100) break
+  }
   const now = Date.now()
   const year = new Date(now).getFullYear()
-  const list = res.data || []
   let totalJoined = 0
   let yearJoined = 0
   let totalLeave = 0
+  let hosted = 0
   const venues = {}
-  const records = []
 
-  list.forEach(function (act) {
-    const signUp = cleanMemberList(act.signUpList)
-    const askForLeave = cleanMemberList(act.askForLeaveList)
-    const joined = signUp.some(function (m) { return m.openid === openid })
-    const asked = askForLeave.some(function (m) { return m.openid === openid })
-    const hosted = act._openid === openid
-    if (!hosted && !joined && !asked) return
-
-    if (joined) {
+  all.forEach(function (fp) {
+    if (fp.hosted) hosted++
+    if (!fp.counted) return
+    if (fp.status === '已报名') {
       totalJoined++
-      if (act.time && new Date(act.time).getFullYear() === year) yearJoined++
-      const venue = act.location && act.location.name
-      if (venue) venues[venue] = true
+      if (fp.time && new Date(fp.time).getFullYear() === year) yearJoined++
+      if (fp.venue) venues[fp.venue] = true
+    } else if (fp.status === '请假') {
+      totalLeave++
     }
-    if (asked) totalLeave++
-    records.push({
-      _id: act._id,
-      subject: act.subject || '',
-      showTime: act.showTime || '',
-      time: act.time || 0,
-      venue: (act.location && act.location.name) || '',
-      status: joined ? '已报名' : (asked ? '请假' : '我发起'),
-      expired: !!(act.time && act.time <= now)
-    })
+  })
+
+  const records = all.slice(0, 20).map(function (fp) {
+    return {
+      _id: fp.activityId || fp._id,
+      subject: fp.subject || '',
+      showTime: fp.showTime || '',
+      time: fp.time || 0,
+      venue: fp.venue || '',
+      status: fp.status || '我发起',
+      expired: !!(fp.time && fp.time <= now)
+    }
   })
 
   return ok({
@@ -398,9 +486,29 @@ async function footprintAction(openid) {
     yearJoined: yearJoined,
     totalLeave: totalLeave,
     venueCount: Object.keys(venues).length,
-    hosted: list.filter(function (a) { return a._openid === openid }).length,
-    records: records.slice(0, 20)
+    hosted: hosted,
+    records: records
   })
+}
+
+// 一次性把现存活动中的个人参与历史回填到 footprints 集合
+async function backfillFootprintsAction(openid) {
+  let filled = 0
+  for (let round = 0; round < 20; round++) {
+    const res = await activities.orderBy('time', 'desc').skip(round * 100).limit(100).get()
+    const list = res.data || []
+    if (!list.length) break
+    for (const act of list) {
+      const joined = cleanMemberList(act.signUpList).some(function (m) { return m.openid === openid })
+      const asked = cleanMemberList(act.askForLeaveList).some(function (m) { return m.openid === openid })
+      const hosted = act._openid === openid
+      if (!joined && !asked && !hosted) continue
+      await upsertFootprint(openid, act, joined ? '已报名' : (asked ? '请假' : '我发起'), joined)
+      filled++
+    }
+    if (list.length < 100) break
+  }
+  return ok({ filled: filled })
 }
 
 exports.main = async (event, context) => {
@@ -413,9 +521,11 @@ exports.main = async (event, context) => {
   try {
     switch (action) {
       case 'list':
-        return await listAction(openid)
+        return await listAction(openid, event)
       case 'nearby':
-        return await nearbyAction(openid)
+        return await nearbyAction(openid, event)
+      case 'backfillFootprints':
+        return await backfillFootprintsAction(openid)
       case 'get':
         return await getAction(event)
       case 'subscribe':

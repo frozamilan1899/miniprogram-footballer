@@ -15,7 +15,7 @@
 - `miniprogram/common-js/cloudConfig.js`：云环境 ID `footballer-dev-d4ggyq0ypd9125b86`（微信体验版 6 个月，长期用个人版）与订阅消息模板 ID；**不要在业务代码里硬编码环境 ID 或模板 ID**
 - `cloudfunctions/activities/config.js`：订阅模板 ID 与 `miniprogramState`（测试用 `trial`/`developer`，正式发布改回 `formal`），需与 `cloudConfig.js` 保持一致
 - `project.config.json`：AppID `wx0d46f913bb3935e6`，`libVersion` 3.7.8
-- 数据库集合（新环境）：`activities`（ADMINWRITE，读写全部走云函数，本地缓存 `footballer_local_activities` 仅存与我相关的活动；「附近」页独立走 `nearby` action 获取他人活动，不写入共享缓存）、`userSettings`（按真实 OPENID 隔离，存名称备注/常用位置/发布偏好；头像仍存本地）
+- 数据库集合（新环境）：`activities`（ADMINWRITE，读写全部走云函数；`list` / `nearby` 均按 20 条远端分页，云端按距离与时间筛选；本地缓存 `footballer_local_activities` 仅用于离线兜底与统计）、`footprints`（按真实 OPENID 隔离的个人足迹快照，与活动文档解耦，删除活动不影响他人足迹；清空全部数据只删自己的足迹）、`userSettings`（按真实 OPENID 隔离，存名称备注/常用位置/发布偏好；头像仍存本地）
 - 订阅通知：`activities` 云函数在报名/请假/删除时按 `subscribedOpenIds` 下发，一次授权一条，只消费实际收到的人
 
 ## 已知技术债（改造时优先考虑）
@@ -35,7 +35,7 @@
 - 产品定位：面向各种足球群管理者的通用约球与「足迹」记录工具；计划接入赞赏组件与流量主广告（Banner + 足迹海报激励视频）
 - 已确认的本地单机版设计决策：
   - 报名/请假：保留入口与 `signUpList`/`askForLeaveList` 字段，语义改为「本地参与名单 / 请假名单」，手写姓名、不挂 openid，为未来接云保留字段兼容
-  - 「附近」tab：保留三 tab 结构，展示他人创建的活动（排除自己发布的，过去 3 天内及未来），按距离/时间筛选；独立走 `activities` 云函数 `nearby` action，不写入共享缓存
+  - 「附近」tab：保留三 tab 结构，展示他人创建的活动（排除自己发布的，过去 3 天内及未来），距离/时间在云端筛选并按 20 条远端分页，不写入共享缓存
   - 删除：只保留「删除本地活动」，二次确认后从 `footballer_local_activities` 移除，移除「删除他人活动/仅删自己报名」分支
   - tabBar 与页面文件暂不调整，空壳文件（`match`、`calDate.wxs` 等）清理留到最后阶段
 - 回复使用简体中文
