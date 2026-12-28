@@ -3,6 +3,7 @@ const db = app.globalData.db || {};
 const _ = db.command || {};
 var localActivities = require('../../common-js/localActivities.js');
 var cloudActivities = require('../../common-js/cloudActivities.js');
+var util = require('../../common-js/util.js');
 
 import Notify from '../../miniprogram_npm/@vant/weapp/notify/notify';
 import Dialog from '../../miniprogram_npm/@vant/weapp/dialog/dialog';
@@ -69,6 +70,7 @@ Page({
     var currentTime = new Date().getTime();
     var weekNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
     for (let i = 0; i < activities.length; i++) {
+      activities[i].subjectText = util.shortSubject(activities[i].subject, 20);
       activities[i].expired = currentTime > activities[i].time;
       var showParts = (activities[i].showTime || '').split(' ');
       var dateParts = (showParts[0] || '').split('-');

@@ -78,6 +78,7 @@ Page({
       var merged = replace ? items : (that.data.displayActivities || []).concat(items);
       var currentTime = Date.now();
       merged.forEach(function (activity) {
+        activity.subjectText = util.shortSubject(activity.subject, 20);
         activity.expired = currentTime > activity.time;
         activity.statusText = activity.expired ? '已结束' : '报名中';
         var expected = activity.expectedCount || 0;

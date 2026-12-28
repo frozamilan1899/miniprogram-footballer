@@ -43,6 +43,18 @@ function rtrim(str) {
   return str.replace(/(\s*$)/g, "");
 }
 
+// 活动主题等文本的展示截断：换行转空格，最多 max 个字/字符，超出以 … 结尾
+function shortSubject(value, max) {
+  var limit = max || 20;
+  var str = String(value === undefined || value === null ? '' : value)
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  var chars = Array.from(str);
+  if (chars.length <= limit) return str;
+  return chars.slice(0, limit).join('') + '…';
+}
+
 function showToast(content) {
   wx.showToast({
     icon: 'none',
@@ -112,6 +124,7 @@ module.exports = {
   trim: trim,
   ltrim: ltrim,
   rtrim: rtrim,
+  shortSubject: shortSubject,
   showToast: showToast,
   convertDateFromString: convertDateFromString,
   formatDate: formatDate

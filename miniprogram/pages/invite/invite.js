@@ -1,5 +1,6 @@
 const sharePayload = require('../../common-js/sharePayload.js');
 const cloudActivities = require('../../common-js/cloudActivities.js');
+const util = require('../../common-js/util.js');
 
 const app = getApp();
 
@@ -58,7 +59,7 @@ Page({
     this.setData({
       invalid: false,
       sourceText: '来自分享卡片快照',
-      subject: payload.subject,
+      subject: util.shortSubject(payload.subject, 20),
       dateBadge: formatted.dateBadge,
       weekDay: formatted.weekDay,
       shortTime: formatted.shortTime,
@@ -118,7 +119,7 @@ Page({
       invalid: false,
       activityId: activity._id || this.data.activityId,
       sourceText: '实时云端数据',
-      subject: activity.subject || '',
+      subject: util.shortSubject(activity.subject, 20),
       dateBadge: formatted.dateBadge,
       weekDay: formatted.weekDay,
       shortTime: formatted.shortTime,

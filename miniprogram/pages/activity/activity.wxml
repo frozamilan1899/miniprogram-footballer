@@ -37,7 +37,7 @@
           </view>
           <view class="activity-card__body">
             <view class="activity-card__top">
-              <text class="activity-card__title">{{item.subject}}</text>
+              <text class="activity-card__title">{{item.subjectText}}</text>
               <text class="activity-status {{item.expired ? 'activity-status--muted' : ''}}">{{item.statusText}}</text>
             </view>
             <view class="activity-card__primary">{{item.shortTime}} · {{item.location.name}}</view>

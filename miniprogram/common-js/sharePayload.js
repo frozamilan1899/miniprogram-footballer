@@ -1,4 +1,6 @@
 // 转发活动分享载荷编解码：本地单机版用 URL 快照承载只读信息，接云后优先按 id 读云端
+const util = require('./util.js');
+
 function clamp(value, max) {
   var str = String(value === undefined || value === null ? '' : value);
   return str.length > max ? str.slice(0, max) : str;
@@ -57,7 +59,7 @@ function parseShareQuery(options) {
 }
 
 function buildShareTitle(activity) {
-  var subject = clamp(singleLine(activity.subject || '足球活动'), 18);
+  var subject = util.shortSubject(activity.subject || '足球活动', 20);
   var showTime = String(activity.showTime || '');
   var timePart = showTime.length >= 16 ? showTime.slice(5, 16) : showTime;
   var place = clamp((activity.location && activity.location.name) || '', 12);
