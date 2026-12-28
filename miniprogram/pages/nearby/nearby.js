@@ -24,7 +24,6 @@ Page({
     displayActivities: [],
     visibleActivities: [],
     hasMoreActivities: false,
-    totalCount: 0,
     option1Value: 0,
     option2Value: 'a',
     currentCoordinate: {
@@ -91,7 +90,6 @@ Page({
         displayActivities: merged,
         visibleActivities: merged,
         hasMoreActivities: !!(res && res.hasMore),
-        totalCount: (res && res.total) || merged.length,
         dataLoaded: true
       });
       wx.stopPullDownRefresh();

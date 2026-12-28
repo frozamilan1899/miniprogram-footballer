@@ -7,7 +7,7 @@
 
     <view wx:if="{{displayActivities.length}}" class="list-header">
       <text class="list-header__title">附近活动</text>
-      <text class="list-header__count">共 {{totalCount}} 场</text>
+      <text class="list-header__count">共 {{displayActivities.length}} 场</text>
     </view>
 
     <view wx:if="{{displayActivities.length}}" class="activity-list">

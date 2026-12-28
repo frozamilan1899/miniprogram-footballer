@@ -24,7 +24,7 @@
 
     <view wx:if="{{activities.length}}" class="list-header">
       <text class="list-header__title">近期活动</text>
-      <text class="list-header__count">共 {{totalCount}} 场 · {{activeCount}} 场可报名</text>
+      <text class="list-header__count">共 {{activities.length}} 场 · {{activeCount}} 场可报名</text>
     </view>
 
     <view wx:if="{{activities.length}}" class="activity-list">

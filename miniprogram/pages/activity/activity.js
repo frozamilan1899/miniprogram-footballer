@@ -16,7 +16,6 @@ Page({
     activities: [],
     visibleActivities: [],
     visibleCount: 20,
-    totalCount: 0,
     hasMoreActivities: false,
     activeCount: 0,
     dataLoaded: false,
@@ -110,7 +109,6 @@ Page({
         activities: decorated,
         visibleActivities: decorated,
         hasMoreActivities: !!(res && res.hasMore),
-        totalCount: (res && res.total) || decorated.length,
         activeCount: decorated.filter(function (a) { return !a.expired; }).length,
         dataLoaded: true
       });
@@ -123,7 +121,6 @@ Page({
         activities: shown,
         visibleActivities: shown,
         hasMoreActivities: false,
-        totalCount: cached.length,
         activeCount: shown.filter(function (a) { return !a.expired; }).length,
         dataLoaded: true
       });
