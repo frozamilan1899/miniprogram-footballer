@@ -213,6 +213,13 @@
   color: #888888;
 }
 
+.map-nav-tip {
+  padding: 12rpx var(--space-md) 16rpx;
+  font-size: 22rpx;
+  line-height: 30rpx;
+  color: #888888;
+}
+
 .list-hint {
   padding: 8rpx var(--space-md) 12rpx;
   font-size: 24rpx;
