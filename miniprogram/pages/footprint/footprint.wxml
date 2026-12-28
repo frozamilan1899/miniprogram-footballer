@@ -16,25 +16,12 @@
         <text class="footprint-label">到过球场</text>
         <text class="footprint-value">{{stats.venueCount}} 个</text>
       </view>
+      <view class="menu-divider"></view>
+      <navigator class="footprint-row" url="../footprintRecords/footprintRecords">
+        <text class="footprint-label">近期足迹</text>
+        <text class="menu-item__arrow">›</text>
+      </navigator>
     </view>
-
-    <block wx:if="{{records.length}}">
-      <view class="group-title">近期足迹</view>
-      <view class="record-card">
-        <view wx:for="{{visibleRecords}}" wx:key="_id" class="record-item">
-          <view class="record-item__body">
-            <view class="record-item__title">{{item.dateText}} {{item.subject}}</view>
-            <view class="record-item__desc">{{item.venue || '待定场地'}}</view>
-          </view>
-          <text class="record-item__status {{item.status == '请假' ? 'record-item__status--muted' : ''}}">{{item.status}}</text>
-        </view>
-        <view wx:if="{{hasMoreRecords}}" class="record-more" bindtap="toggleRecords">
-          {{showAllRecords ? '收起' : '查看全部 ' + records.length + ' 条'}}
-        </view>
-      </view>
-    </block>
-
-    <view wx:else class="empty-tip">还没有参赛记录，去活动页报名吧</view>
 
     <view class="group-title">我的球局</view>
     <view class="stats-card">

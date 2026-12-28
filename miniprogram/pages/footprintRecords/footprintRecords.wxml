@@ -1,0 +1,20 @@
+<view class="container">
+  <view class="page-body">
+    <view wx:if="{{records.length}}" class="list-header">
+      <text class="list-header__title">活动记录</text>
+      <text class="list-header__count">共 {{records.length}} 条 · 按日期倒序</text>
+    </view>
+
+    <view wx:if="{{records.length}}" class="record-card">
+      <view wx:for="{{records}}" wx:key="_id" class="record-item">
+        <view class="record-item__body">
+          <view class="record-item__title">{{item.dateText}} {{item.subject}}</view>
+          <view class="record-item__desc">{{item.venue || '待定场地'}}</view>
+        </view>
+        <text class="record-item__status {{item.status == '请假' ? 'record-item__status--muted' : ''}}">{{item.status}}</text>
+      </view>
+    </view>
+
+    <view wx:elif="{{dataLoaded}}" class="empty-tip">还没有参赛记录，去活动页报名吧</view>
+  </view>
+</view>
