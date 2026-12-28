@@ -124,34 +124,45 @@ function refreshOne(saved) {
   writeCache(cache);
 }
 
-// 把尚未上云的本地活动批量导入云端，并刷新缓存为云端正式 ID
+function importBatch(items) {
+  return call('importBatch', { items: items });
+}
+
+// 把尚未上云的本地活动分批导入云端（每批 30 条），并刷新缓存为云端正式 ID
 function importLocalActivities() {
   const locals = readCache();
   const pending = locals.filter(function (item) {
     return item && String(item._id || '').indexOf('local_act_') === 0;
   });
+  const BATCH_SIZE = 30;
   let chain = Promise.resolve();
-  pending.forEach(function (item) {
+  for (let i = 0; i < pending.length; i += BATCH_SIZE) {
+    const batch = pending.slice(i, i + BATCH_SIZE);
     chain = chain.then(function () {
-      const payload = {
-        subject: item.subject,
-        time: item.time,
-        showTime: item.showTime,
-        duration: item.duration,
-        expectedCount: item.expectedCount || 0,
-        location: item.location || {},
-        signUpList: item.signUpList || [],
-        askForLeaveList: item.askForLeaveList || []
-      };
-      return call('create', payload).then(function (saved) {
-        // 用云端记录替换本地旧记录，保留旧 _id 供引用
-        const cache = readCache().filter(function (c) { return c._id !== item._id; });
-        cache.unshift(saved);
+      const payloads = batch.map(function (item) {
+        return {
+          subject: item.subject,
+          time: item.time,
+          showTime: item.showTime,
+          duration: item.duration,
+          expectedCount: item.expectedCount || 0,
+          location: item.location || {},
+          signUpList: item.signUpList || [],
+          askForLeaveList: item.askForLeaveList || []
+        };
+      });
+      return importBatch(payloads).then(function (res) {
+        const saved = (res && res.created) || [];
+        const oldIds = {};
+        batch.forEach(function (b) { oldIds[b._id] = true; });
+        // 每批成功后一次性替换缓存，避免中途失败时重复上云
+        const cache = readCache().filter(function (c) { return !oldIds[c._id]; });
+        saved.forEach(function (s) { cache.unshift(s); });
         writeCache(cache);
         return saved;
       });
     });
-  });
+  }
   return chain.then(function () {
     return syncToCache();
   });

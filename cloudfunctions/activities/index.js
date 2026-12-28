@@ -187,13 +187,10 @@ async function sendNotifications(existing, kind, detail, excludeOpenid) {
   }
 }
 
-async function createAction(event, openid) {
+function buildRecord(event, openid) {
   const subject = String(event.subject || '').trim().slice(0, 60)
   const time = cleanNumber(event.time, 0)
-  if (!subject) return fail('请填写活动主题')
-  if (!time) return fail('请选择活动时间')
-
-  const now = Date.now()
+  if (!subject || !time) return null
   const record = {
     _openid: openid,
     subject: subject,
@@ -213,10 +210,29 @@ async function createAction(event, openid) {
     referredOpenIds: [openid],
     subscribedForProgress: [],
     subscribedForCancel: [],
-    updateTime: now
+    updateTime: Date.now()
   }
+  return record
+}
+
+async function createAction(event, openid) {
+  const record = buildRecord(event, openid)
+  if (!record) return fail(!String(event.subject || '').trim() ? '请填写活动主题' : '请选择活动时间')
   const res = await activities.add({ data: record })
   return ok(Object.assign({ _id: res._id }, record))
+}
+
+// 批量导入本地活动：一次云函数调用写入多场，避免逐条调用的网络往返开销
+async function importBatchAction(event, openid) {
+  const items = Array.isArray(event.items) ? event.items.slice(0, 50) : []
+  const created = []
+  for (const item of items) {
+    const record = buildRecord(item, openid)
+    if (!record) continue
+    const res = await activities.add({ data: record })
+    created.push(Object.assign({ _id: res._id }, record))
+  }
+  return ok({ created: created })
 }
 
 async function updateAction(event, openid) {
@@ -406,6 +422,8 @@ exports.main = async (event, context) => {
         return await subscribeAction(event, openid)
       case 'create':
         return await createAction(event, openid)
+      case 'importBatch':
+        return await importBatchAction(event, openid)
       case 'update':
         return await updateAction(event, openid)
       case 'remove':
