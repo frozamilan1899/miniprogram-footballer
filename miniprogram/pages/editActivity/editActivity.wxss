@@ -376,13 +376,13 @@
   height: 48rpx;
 }
 
-/* 弹层需高于固定底部栏 */
+/* 弹层需高于固定底部栏（Vant 组件用内联 z-index，必须 !important 才能覆盖） */
 .van-overlay {
-  z-index: 199;
+  z-index: 199 !important;
 }
 
 .van-popup {
-  z-index: 200;
+  z-index: 250 !important;
 }
 
 .van-dialog,

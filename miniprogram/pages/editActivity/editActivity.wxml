@@ -5,11 +5,11 @@
     <van-dialog id="van-dialog" />
 
     <wxs src="calDate.wxs" module="CalDate"/>
-    <van-popup show="{{showTimePickerFlag}}" position="bottom" custom-style="height:45%">
+    <van-popup show="{{showTimePickerFlag}}" position="bottom" z-index="{{250}}" custom-style="height:45%">
       <van-datetime-picker id="datetime" type="datetime" value="{{CalDate.displayDate(activityInfo.time)}}" min-date="{{CalDate.minDate()}}" formatter="{{formatter}}" filter="{{filter}}" bind:cancel="onTimePickerCancel" bind:confirm="onTimePickerConfirm" />
     </van-popup>
 
-    <van-popup show="{{showDurationPickerFlag}}" position="bottom" custom-style="height:45%">
+    <van-popup show="{{showDurationPickerFlag}}" position="bottom" z-index="{{250}}" custom-style="height:45%">
       <van-picker show-toolbar="true" columns="{{durationColumns}}" default-index="{{durationDefaultIndex}}" bind:cancel="onDurationPickerCancel" bind:confirm="onDurationPickerConfirm" />
     </van-popup>
 
