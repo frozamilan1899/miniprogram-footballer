@@ -76,8 +76,9 @@
       <text class="tag-total" hidden="{{!(activityInfo.signUpList.length)}}">已有{{activityInfo.signUpList.length}}人报名</text>
       <view class="tag-list" hidden="{{!(activityInfo.signUpList.length)}}">
         <view class="tag-item" wx:for="{{activityInfo.signUpList}}" wx:key="key" wx:for-item="item">
-          <van-tag id="signUp-tag" custom-class="member-tag" closeable="{{item.close && !expired}}" size="large" bind:close="onTagClose" type="success" data-index="{{index}}">
-            {{item.content}}
+          <van-tag custom-class="member-tag" size="large" type="success">
+            <text class="member-tag__name">{{item.content}}</text>
+            <text wx:if="{{item.close && !expired}}" id="signUp-tag" class="member-tag__close" data-index="{{index}}" catchtap="onTagClose">×</text>
           </van-tag>
         </view>
       </view>
@@ -93,8 +94,9 @@
       <text class="tag-total" hidden="{{!(activityInfo.askForLeaveList.length)}}">已有{{activityInfo.askForLeaveList.length}}人请假</text>
       <view class="tag-list" hidden="{{!(activityInfo.askForLeaveList.length)}}">
         <view class="tag-item" wx:for="{{activityInfo.askForLeaveList}}" wx:key="key" wx:for-item="item">
-          <van-tag id="askForLeave-tag" custom-class="member-tag" closeable="{{item.close && !expired}}" size="large" bind:close="onTagClose" type="success" data-index="{{index}}">
-            {{item.content}}
+          <van-tag custom-class="member-tag" size="large" type="success">
+            <text class="member-tag__name">{{item.content}}</text>
+            <text wx:if="{{item.close && !expired}}" id="askForLeave-tag" class="member-tag__close" data-index="{{index}}" catchtap="onTagClose">×</text>
           </van-tag>
         </view>
       </view>

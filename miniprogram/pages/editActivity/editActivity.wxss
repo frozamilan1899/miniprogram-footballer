@@ -12,7 +12,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 76rpx;
+  min-height: 80rpx;
   margin: var(--space-md) var(--space-md) 0;
   padding: 0 var(--space-md);
   background: #E8F8EE;
@@ -27,8 +27,9 @@
 }
 
 .notice-bar__arrow {
-  font-size: 24rpx;
-  line-height: 34rpx;
+  font-size: 28rpx;
+  line-height: 40rpx;
+  font-weight: 500;
   color: #07C160;
 }
 
@@ -260,11 +261,27 @@
 }
 
 .member-tag.van-tag {
-  padding: 8rpx 20rpx;
+  display: inline-flex;
+  align-items: center;
+  padding: 10rpx 20rpx;
   background-color: #E8F8EE !important;
   color: #07C160 !important;
   border-radius: 999rpx;
-  font-size: 24rpx;
+  font-size: 28rpx;
+}
+
+.member-tag__name {
+  font-size: 28rpx;
+  line-height: 40rpx;
+}
+
+.member-tag__close {
+  margin-left: 10rpx;
+  padding: 0 6rpx;
+  font-size: 34rpx;
+  line-height: 40rpx;
+  font-weight: 500;
+  color: #07C160;
 }
 
 #map {

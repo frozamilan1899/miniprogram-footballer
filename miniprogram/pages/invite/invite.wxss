@@ -312,9 +312,18 @@
 }
 
 .bottom-bar__home {
-  padding: 16rpx 0 0;
-  font-size: 24rpx;
-  line-height: 34rpx;
-  color: #888888;
+  height: 88rpx;
+  line-height: 84rpx;
+  background: #FFFFFF;
+  border: 2rpx solid #07C160;
+  border-radius: var(--radius-sm);
+  font-size: 32rpx;
+  font-weight: 500;
+  color: #07C160;
   text-align: center;
+  box-sizing: border-box;
+}
+
+.bottom-bar__actions + .bottom-bar__home {
+  margin-top: 12rpx;
 }
