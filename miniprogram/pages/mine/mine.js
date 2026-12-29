@@ -11,7 +11,8 @@ Page({
     avatarUrl: '',
     nameNote: '',
     durationText: '120 分钟',
-    expectedCountText: '未设置'
+    expectedCountText: '未设置',
+    locationCount: 0
   },
 
   onLoad: function (options) {
@@ -44,9 +45,11 @@ Page({
     _this.data.avatarUrl = wx.getStorageSync(app.globalData.avatarKey) || app.globalData.avatarUrl;
     app.globalData.avatarUrl = _this.data.avatarUrl;
     _this.data.nameNote = wx.getStorageSync(app.globalData.noteKey) || '我的备注';
+    const locations = wx.getStorageSync(app.globalData.locationsKey) || [];
     _this.setData({
       avatarUrl: _this.data.avatarUrl,
-      nameNote: _this.data.nameNote
+      nameNote: _this.data.nameNote,
+      locationCount: Array.isArray(locations) ? locations.length : 0
     });
     wx.stopPullDownRefresh();
   },
