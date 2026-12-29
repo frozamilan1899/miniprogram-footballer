@@ -27,6 +27,7 @@ Page({
         longitude: 0.0,
         latitude: 0.0,
         name: '',
+        court: '',
         address: ''
       },
       updateTime: 0,
@@ -53,6 +54,7 @@ Page({
       longitude: 108.95000,
       latitude: 34.26667,
       name: '',
+      court: '',
       address: ''
     },
     // ------------------------------
@@ -90,7 +92,22 @@ Page({
 
   onLoad: function(options) {
     console.log(options);
-    if ('id' in options) {
+    if ('clone' in options) {
+      // 首页左滑「复制」：带出草稿配置进入新建态，时间与名单清空
+      var draft = null;
+      try {
+        draft = wx.getStorageSync('footballer_clone_draft');
+        wx.removeStorageSync('footballer_clone_draft');
+      } catch (err) {
+        console.warn('read clone draft failed:', err);
+      }
+      if (draft) {
+        this.applyCloneConfig(draft, true);
+        this.data.cloneNotice = true;
+      } else {
+        this.applyPreferences();
+      }
+    } else if ('id' in options) {
       // 打开已有数据的活动，因为有id
       this.data.publishNewActivity = false;
       this.data.activityId = options.id;
@@ -101,22 +118,7 @@ Page({
       }
     } else {
       this.data.publishNewActivity = true;
-      // 应用发布偏好（默认时长、默认参与人数）并渲染到页面
-      var prefs = localSettings.getPreferences();
-      var defaultDuration = prefs.defaultDuration || '120';
-      var defaultExpectedCount = Number(prefs.defaultExpectedCount) || 0;
-      var durationIndex = this.data.durationColumns.indexOf(defaultDuration);
-      if (durationIndex < 0) durationIndex = 3;
-      this.data.activityInfo.duration = defaultDuration;
-      this.data.activityInfo.expectedCount = defaultExpectedCount;
-      this.setData({
-        'activityInfo.duration': defaultDuration,
-        'activityInfo.expectedCount': defaultExpectedCount,
-        expectedCountInput: defaultExpectedCount > 0 ? String(defaultExpectedCount) : '',
-        durationDefaultIndex: durationIndex
-      });
-      //获取当前位置
-      this.getCurrentLocation();
+      this.applyPreferences();
     }
 
     // 设置按钮文案与转发活动按钮是否可以操作
@@ -159,6 +161,94 @@ Page({
     this.data.showTimePickerFlag = false;
     this.data.showDurationPickerFlag = false;
     this.data.pendingLocationFromPicker = false;
+  },
+
+  // 新建活动：应用发布偏好（默认时长、默认参与人数）并获取当前位置
+  applyPreferences: function () {
+    this.data.publishNewActivity = true;
+    var prefs = localSettings.getPreferences();
+    var defaultDuration = prefs.defaultDuration || '120';
+    var defaultExpectedCount = Number(prefs.defaultExpectedCount) || 0;
+    var durationIndex = this.data.durationColumns.indexOf(defaultDuration);
+    if (durationIndex < 0) durationIndex = 3;
+    this.data.activityInfo.duration = defaultDuration;
+    this.data.activityInfo.expectedCount = defaultExpectedCount;
+    this.setData({
+      'activityInfo.duration': defaultDuration,
+      'activityInfo.expectedCount': defaultExpectedCount,
+      expectedCountInput: defaultExpectedCount > 0 ? String(defaultExpectedCount) : '',
+      durationDefaultIndex: durationIndex
+    });
+    this.getCurrentLocation();
+  },
+
+  // 从首页左滑复制的草稿进入新建态：保留主题/时长/人数/场地，清空时间、名单与订阅
+  applyCloneConfig: function (config, keepSubject) {
+    var expected = Number(config.expectedCount) || 0;
+    var location = Object.assign({
+      longitude: 108.95000,
+      latitude: 34.26667,
+      name: '',
+      court: '',
+      address: ''
+    }, config.location || {});
+    location.court = String(location.court || '').trim().slice(0, 20);
+    var activityInfo = {
+      subject: keepSubject ? (config.subject || '') : '',
+      time: '',
+      showTime: '',
+      duration: config.duration || '120',
+      expectedCount: expected,
+      expectedCountInput: expected > 0 ? String(expected) : '',
+      signUpList: [],
+      askForLeaveList: [],
+      location: location,
+      updateTime: 0,
+      referredOpenIds: []
+    };
+    this.data.activityInfo = activityInfo;
+    this.data.activityId = '';
+    this.data.currentLocation = Object.assign({}, location);
+    this.data.publishNewActivity = true;
+    this.data.publisher = true;
+    this.data.expired = false;
+    this.data.inProgress = false;
+    this.data.subjectDisabled = false;
+    this.data.timeDisabled = false;
+    this.data.locationDisabled = false;
+    this.data.pendingLocationFromPicker = false;
+    this.data.signUpMap = { content: '' };
+    this.data.askForLeaveMap = { content: '' };
+    var markers = this.createMarkers(location);
+    this.data.markers = markers;
+    var durationIndex = this.data.durationColumns.indexOf(activityInfo.duration);
+    if (durationIndex < 0) durationIndex = 3;
+    wx.hideShareMenu({});
+    this.setData({
+      activityInfo: activityInfo,
+      activityId: '',
+      expectedCountInput: activityInfo.expectedCountInput,
+      durationDefaultIndex: durationIndex,
+      currentLocation: this.data.currentLocation,
+      markers: markers,
+      publishNewActivity: true,
+      submitButtonText: '发布活动',
+      publisher: true,
+      expired: false,
+      inProgress: false,
+      subjectDisabled: false,
+      timeDisabled: false,
+      locationDisabled: false,
+      fieldSUValue: '',
+      fieldAFLValue: ''
+    });
+  },
+
+  onReady: function () {
+    if (this.data.cloneNotice) {
+      this.data.cloneNotice = false;
+      this.notify('primary', '已复制活动配置，请重新选择日期时间');
+    }
   },
 
   onSubscribeNotice: function () {
@@ -711,10 +801,14 @@ Page({
       },
       complete: function(res) {
         var activityInfo = that.data.activityInfo;
-        // 新建活动且开启「跟随常用位置」时，优先带出首个常用位置
+        // 新建活动：开启「跟随常用位置」时带出首个常用位置
         var preferredLocation = that.data.publishNewActivity
           ? localSettings.getDefaultVenueLocation() : null;
-        activityInfo.location = preferredLocation || that.data.currentLocation;
+        activityInfo.location = preferredLocation
+          ? Object.assign({}, preferredLocation, {
+            court: String(preferredLocation.court || '').trim().slice(0, 20)
+          })
+          : that.data.currentLocation;
         that.data.activityInfo = activityInfo;
         var markers = that.createMarkers(that.data.activityInfo.location);
         that.data.markers = markers;
@@ -737,6 +831,7 @@ Page({
     _this.data.currentLocation.longitude = location.longitude;
     _this.data.currentLocation.latitude = location.latitude;
     _this.data.currentLocation.name = location.name;
+    _this.data.currentLocation.court = String(location.court || '').trim().slice(0, 20);
     _this.data.currentLocation.address = location.address;
     var activityInfo = _this.data.activityInfo;
     activityInfo.location = _this.data.currentLocation;
@@ -748,6 +843,16 @@ Page({
       activityInfo: activityInfo,
       markers: _this.data.markers
     });
+  },
+
+  onCourtInput: function (e) {
+    if (this.data.expired || !this.data.publisher) return;
+    var court = String((e.detail && e.detail.value !== undefined) ? e.detail.value : '').slice(0, 20);
+    var activityInfo = this.data.activityInfo;
+    activityInfo.location = Object.assign({}, activityInfo.location, { court: court });
+    this.data.activityInfo = activityInfo;
+    if (this.data.currentLocation) this.data.currentLocation.court = court;
+    this.setData({ 'activityInfo.location.court': court });
   },
 
   createMarkers: function(location) {

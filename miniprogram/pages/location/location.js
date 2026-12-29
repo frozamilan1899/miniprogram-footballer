@@ -22,6 +22,7 @@ Page({
     previousPage: '',
     showManualForm: false,
     manualName: '',
+    manualCourt: '',
     manualAddress: ''
   },
 
@@ -41,6 +42,7 @@ Page({
     this.data.previousPage = '';
     this.data.showManualForm = false;
     this.data.manualName = '';
+    this.data.manualCourt = '';
     this.data.manualAddress = '';
   },
 
@@ -144,6 +146,10 @@ Page({
     this.data.manualName = e.detail.value;
   },
 
+  onManualCourtInput: function (e) {
+    this.data.manualCourt = e.detail.value;
+  },
+
   onManualAddressInput: function (e) {
     this.data.manualAddress = e.detail.value;
   },
@@ -152,12 +158,14 @@ Page({
     this.setData({
       showManualForm: false,
       manualName: '',
+      manualCourt: '',
       manualAddress: ''
     });
   },
 
   saveManualLocation: function () {
     var name = (this.data.manualName || '').trim();
+    var court = (this.data.manualCourt || '').trim().slice(0, 20);
     var address = (this.data.manualAddress || '').trim();
     if (!name) {
       this.notify('warning', '请填写场地名称');
@@ -167,12 +175,14 @@ Page({
       longitude: defaultCoordinate.longitude,
       latitude: defaultCoordinate.latitude,
       name: name,
+      court: court,
       address: address
     };
     this.storeLocationRecord(this, location, true);
     this.setData({
       showManualForm: false,
       manualName: '',
+      manualCourt: '',
       manualAddress: ''
     });
   },
@@ -190,7 +200,9 @@ Page({
     var locations = wx.getStorageSync(app.globalData.locationsKey) || [];
     locations.push({
       _id: 'loc_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8),
-      location: location
+      location: Object.assign({}, location, {
+        court: String(location.court || '').trim().slice(0, 20)
+      })
     });
     wx.setStorageSync(app.globalData.locationsKey, locations);
     cloudUserSettings.saveField('locations', locations);

@@ -97,6 +97,15 @@ function getProgressColor(percent) {
   return '#07C160';
 }
 
+// 场地展示名：主场地 + 可选球场细分（如「奥体中心 · 3号场」）
+function venueText(location) {
+  var loc = location || {};
+  var name = String(loc.name || '').trim();
+  var court = String(loc.court || '').trim();
+  if (!name) return court;
+  return court ? name + ' · ' + court : name;
+}
+
 function showToast(content) {
   wx.showToast({
     icon: 'none',
@@ -169,6 +178,7 @@ module.exports = {
   getActivityStatus: getActivityStatus,
   shortSubject: shortSubject,
   getProgressColor: getProgressColor,
+  venueText: venueText,
   showToast: showToast,
   convertDateFromString: convertDateFromString,
   formatDate: formatDate

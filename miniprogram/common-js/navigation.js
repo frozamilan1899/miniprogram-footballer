@@ -1,3 +1,5 @@
+const util = require('./util.js');
+
 // 场地导航：直接打开微信内置地图（用户可在微信地图内切换其他导航方式）
 function openNavigation(location) {
   if (!location || typeof location.longitude !== 'number' || typeof location.latitude !== 'number') {
@@ -7,7 +9,7 @@ function openNavigation(location) {
   wx.openLocation({
     latitude: location.latitude,
     longitude: location.longitude,
-    name: location.name || '活动场地',
+    name: util.venueText(location) || '活动场地',
     address: location.address || '',
     scale: 16
   });

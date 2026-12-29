@@ -13,6 +13,10 @@
         <input class="manual-input" placeholder="请输入场地名称" placeholder-class="input-placeholder" value="{{manualName}}" bindinput="onManualNameInput" />
       </view>
       <view class="manual-field">
+        <text class="manual-label">球场细分</text>
+        <input class="manual-input" placeholder="如 3号场（选填）" placeholder-class="input-placeholder" maxlength="20" value="{{manualCourt}}" bindinput="onManualCourtInput" />
+      </view>
+      <view class="manual-field">
         <text class="manual-label">场地地址</text>
         <input class="manual-input" placeholder="选填" placeholder-class="input-placeholder" value="{{manualAddress}}" bindinput="onManualAddressInput" />
       </view>
@@ -25,7 +29,7 @@
     <view wx:if="{{locations.length}}" class="location-list">
       <van-swipe-cell right-width="{{65}}" wx:for="{{locations}}" wx:key="_id" wx:for-item="item" data-index="{{index}}" async-close bind:click="toPreviousPage" bind:close="onCellClose">
         <view class="location-card">
-          <view class="location-card__name">{{item.location.name}}</view>
+          <view class="location-card__name">{{item.location.name}}{{item.location.court ? ' · ' + item.location.court : ''}}</view>
           <view class="location-card__address">{{item.location.address || '未填写地址'}}</view>
           <view class="location-card__foot">
             <text class="location-card__hint">左滑可删除</text>

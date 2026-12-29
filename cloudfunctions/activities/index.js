@@ -35,6 +35,7 @@ function cleanLocation(raw) {
     longitude: cleanNumber(loc.longitude, 0),
     latitude: cleanNumber(loc.latitude, 0),
     name: String(loc.name || '').trim().slice(0, 40),
+    court: String(loc.court || '').trim().slice(0, 20),
     address: String(loc.address || '').trim().slice(0, 80)
   }
 }

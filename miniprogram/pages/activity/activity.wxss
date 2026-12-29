@@ -223,8 +223,32 @@
   color: #888888;
 }
 
+.activity-card__foot-left {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
 .activity-card__link {
+  font-size: 24rpx;
+  line-height: 34rpx;
   color: #888888;
+}
+
+.activity-card__signup {
+  margin-left: 16rpx;
+  font-size: 24rpx;
+  line-height: 34rpx;
+  color: #888888;
+}
+
+.activity-card__hint {
+  margin-left: auto;
+  padding: 2rpx 8rpx;
+  font-size: 22rpx;
+  line-height: 34rpx;
+  color: #B0B0B0;
+  flex-shrink: 0;
 }
 
 .empty-state {
@@ -280,14 +304,28 @@
 
 .van-swipe-cell__right {
   display: flex;
+  align-items: stretch;
+  width: 130px;
+  height: 100%;
+}
+
+.swipe-action {
+  display: flex;
   align-items: center;
   justify-content: center;
   width: 65px;
   height: 100%;
   font-size: var(--font-body);
-  color: #fff;
+  color: #FFFFFF;
   text-align: center;
-  background-color: #ee0a24;
+}
+
+.swipe-action--copy {
+  background-color: #07C160;
+}
+
+.swipe-action--delete {
+  background-color: #EE0A24;
 }
 
 .load-more {

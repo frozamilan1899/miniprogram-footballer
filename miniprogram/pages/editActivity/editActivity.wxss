@@ -225,6 +225,39 @@
   flex-shrink: 0;
 }
 
+.venue-court {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 64rpx;
+  margin: 0 var(--space-md) 8rpx;
+  padding: 8rpx 20rpx;
+  background: #F8F8F8;
+  border-radius: var(--radius-sm);
+  box-sizing: border-box;
+}
+
+.venue-court__label {
+  font-size: 24rpx;
+  line-height: 34rpx;
+  color: #888888;
+}
+
+.venue-court__input {
+  flex: 1;
+  min-width: 0;
+  margin-left: 16rpx;
+  font-size: 28rpx;
+  line-height: 40rpx;
+  color: #191919;
+  text-align: right;
+}
+
+.venue-court__placeholder {
+  font-size: 24rpx;
+  color: #B0B0B0;
+}
+
 .venue-address {
   padding: 4rpx var(--space-md) 8rpx;
   font-size: 24rpx;

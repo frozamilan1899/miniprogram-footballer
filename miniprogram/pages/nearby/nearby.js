@@ -83,6 +83,7 @@ Page({
         activity.expired = status.expired;
         activity.inProgress = status.inProgress;
         activity.statusText = status.statusText;
+        activity.venueText = util.venueText(activity.location);
         var expected = activity.expectedCount || 0;
         var signed = (activity.signUpList || []).length;
         activity.progressPercent = expected > 0

@@ -21,7 +21,8 @@ Page({
     activeCount: 0,
     dataLoaded: false,
     avatarUrl: '',
-    nameNote: ''
+    nameNote: '',
+    swipeAction: ''
   },
 
   onLoad: function (options) {
@@ -82,6 +83,7 @@ Page({
       activities[i].monthText = dateParts.length === 3 ? parseInt(dateParts[1], 10) + '月' : '';
       activities[i].dayText = dateParts.length === 3 ? parseInt(dateParts[2], 10) + '日' : (showParts[0] || '');
       activities[i].shortTime = showParts[1] || '';
+      activities[i].venueText = util.venueText(activities[i].location);
       var activityDate = activities[i].time ? new Date(activities[i].time) : null;
       activities[i].weekDay = activityDate ? weekNames[activityDate.getDay()] : '';
       var activityYear = activityDate ? activityDate.getFullYear() : 0;
@@ -139,19 +141,66 @@ Page({
     this.loadActivitiesPage((this.data.activities || []).length, false);
   },
 
+  onCopyTap: function (e) {
+    this.data.swipeAction = 'copy';
+  },
+
+  onDeleteTap: function (e) {
+    this.data.swipeAction = 'delete';
+  },
+
   onCellClose(e) {
-    console.log('delete button tap');
     var dataIndex = parseInt(e.currentTarget.dataset.index);
     const { position, instance } = e.detail;
     switch (position) {
       case 'left':
       case 'cell':
+        this.data.swipeAction = '';
         instance.close();
         break;
       case 'right':
-        this.deleteActivity(dataIndex, instance);
+        var action = this.data.swipeAction;
+        this.data.swipeAction = '';
+        if (action === 'copy') {
+          this.copyActivity(dataIndex, instance);
+        } else if (action === 'delete') {
+          this.deleteActivity(dataIndex, instance);
+        } else {
+          instance.close();
+        }
         break;
     }
+  },
+
+  // 左滑复制：带出该活动的主题/时长/人数/场地，进入新建态，时间与名单清空
+  copyActivity: function (dataIndex, instance) {
+    var activityInfo = this.data.activities[dataIndex];
+    if (!activityInfo) {
+      instance.close();
+      return;
+    }
+    var location = activityInfo.location || {};
+    var draft = {
+      subject: activityInfo.subject || '',
+      duration: activityInfo.duration || '120',
+      expectedCount: Number(activityInfo.expectedCount) || 0,
+      location: {
+        longitude: Number(location.longitude) || 108.95000,
+        latitude: Number(location.latitude) || 34.26667,
+        name: String(location.name || '').trim(),
+        court: String(location.court || '').trim().slice(0, 20),
+        address: String(location.address || '').trim()
+      }
+    };
+    try {
+      wx.setStorageSync('footballer_clone_draft', draft);
+    } catch (err) {
+      console.warn('save clone draft failed:', err);
+    }
+    instance.close();
+    wx.navigateTo({
+      url: '/pages/editActivity/editActivity?clone=1'
+    });
   },
 
   onChooseAvatar: function (e) {

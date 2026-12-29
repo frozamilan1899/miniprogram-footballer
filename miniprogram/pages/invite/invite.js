@@ -133,7 +133,7 @@ Page({
       weekDay: formatted.weekDay,
       shortTime: formatted.shortTime,
       duration: String(activity.duration || '120'),
-      locationName: (activity.location && activity.location.name) || '待定场地',
+      locationName: (util.venueText(activity.location) || '待定场地'),
       locationAddress: (activity.location && activity.location.address) || '',
       signUpCount: signUpList.length,
       expectedCount: expected,

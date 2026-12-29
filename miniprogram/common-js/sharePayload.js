@@ -21,7 +21,7 @@ function buildShareQuery(activity, note) {
   add('s', clamp(singleLine(activity.subject), 30));
   add('t', activity.time);
   add('d', clamp(activity.duration, 8));
-  add('n', clamp(location.name, 20));
+  add('n', clamp(util.venueText(location), 20));
   add('a', clamp(location.address, 30));
   add('c', (activity.signUpList || []).length);
   add('e', activity.expectedCount || 0);
@@ -62,7 +62,7 @@ function buildShareTitle(activity) {
   var subject = util.shortSubject(activity.subject || '足球活动', 20);
   var showTime = String(activity.showTime || '');
   var timePart = showTime.length >= 16 ? showTime.slice(5, 16) : showTime;
-  var place = clamp((activity.location && activity.location.name) || '', 12);
+  var place = clamp(util.venueText(activity.location), 12);
   var tail = [timePart, place].filter(Boolean).join(' · ');
   return '咱们球场见 · ' + subject + (tail ? '｜' + tail : '');
 }
