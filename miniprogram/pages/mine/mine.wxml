@@ -28,22 +28,13 @@
         <text wx:if="{{locationCount > 0}}" class="menu-item__value">{{locationCount}} 个</text>
         <text class="menu-item__arrow">›</text>
       </navigator>
-    </view>
-
-    <view class="group-title">发布偏好</view>
-    <view class="menu-card">
-      <navigator class="menu-item menu-item--compact" url="../preferences/preferences">
-        <view class="menu-item__body">
-          <view class="menu-item__title">默认时长</view>
-        </view>
-        <text class="menu-item__value menu-item__value--green">{{durationText}} ›</text>
-      </navigator>
       <view class="menu-divider"></view>
-      <navigator class="menu-item menu-item--compact" url="../preferences/preferences">
+      <navigator class="menu-item" url="../preferences/preferences">
         <view class="menu-item__body">
-          <view class="menu-item__title">默认参与人数</view>
+          <view class="menu-item__title">发布偏好</view>
+          <view class="menu-item__desc">默认时长、参与人数与场地</view>
         </view>
-        <text class="menu-item__value">{{expectedCountText}} ›</text>
+        <text class="menu-item__arrow">›</text>
       </navigator>
     </view>
 

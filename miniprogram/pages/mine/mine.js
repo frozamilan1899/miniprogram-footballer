@@ -1,6 +1,5 @@
 const app = getApp();
 const db = app.globalData.db || {};
-const localSettings = require('../../common-js/localSettings.js');
 const cloudUserSettings = require('../../common-js/cloudUserSettings.js');
 const cloudConfig = require('../../common-js/cloudConfig.js');
 
@@ -10,8 +9,6 @@ Page({
     appVersion: cloudConfig.getAppVersion(),
     avatarUrl: '',
     nameNote: '',
-    durationText: '120 分钟',
-    expectedCountText: '未设置',
     locationCount: 0
   },
 
@@ -24,21 +21,11 @@ Page({
     this.setData({ appVersion: cloudConfig.getAppVersion() });
     cloudUserSettings.syncFromCloud().then(function () {
       that.queryNoteRecord(that);
-      that.refreshSettings();
     });
   },
 
   onPullDownRefresh: function() {
     this.queryNoteRecord(this);
-    this.refreshSettings();
-  },
-
-  refreshSettings: function () {
-    const prefs = localSettings.getPreferences();
-    this.setData({
-      durationText: prefs.defaultDuration + ' 分钟',
-      expectedCountText: prefs.defaultExpectedCount > 0 ? String(prefs.defaultExpectedCount) + ' 人' : '未设置'
-    });
   },
 
   queryNoteRecord: function (_this) {
