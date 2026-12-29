@@ -18,9 +18,6 @@
     <view class="skeleton" hidden="{{dataLoaded}}">
       <van-skeleton title row="4" loading="{{!dataLoaded}}" />
     </view>
-    <view class="skeleton" hidden="{{dataLoaded}}">
-      <van-skeleton title row="4" loading="{{!dataLoaded}}" />
-    </view>
 
     <view wx:if="{{activities.length}}" class="list-header">
       <text class="list-header__title">近期活动</text>
@@ -50,7 +47,6 @@
             </view>
             <view class="activity-card__foot">
               <text wx:if="{{!(item.expectedCount > 0)}}">报名 {{item.signUpList.length}} 人</text>
-              <text wx:else></text>
               <text class="activity-card__link">{{item.expired ? '回顾 ›' : '管理 ›'}}</text>
             </view>
           </view>
@@ -67,7 +63,7 @@
       <view class="empty-state__icon">
         <view class="empty-state__inner"></view>
       </view>
-      <view class="empty-state__title">暂无本地活动</view>
+      <view class="empty-state__title">暂无活动</view>
       <view class="empty-state__desc">发布第一场球局，记录时间、场地与报名</view>
       <view class="empty-state__btn" bindtap="toEditPage">发布第一场活动</view>
     </view>

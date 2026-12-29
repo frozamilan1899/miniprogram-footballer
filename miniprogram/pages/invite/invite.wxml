@@ -24,7 +24,7 @@
               <text class="invite-status {{expired ? 'invite-status--muted' : ''}}">{{statusText}}</text>
             </view>
             <view class="invite-main__primary">{{shortTime}} · {{locationName}}</view>
-            <view class="invite-main__secondary">{{duration}}分钟 · 报名 {{signUpCount}} 人 · 参与 {{expectedCount}} 人</view>
+            <view class="invite-main__secondary">{{duration}}分钟 · 报名 {{signUpCount}} 人 · 预计 {{expectedCount}} 人</view>
           </view>
         </view>
         <view class="invite-card__foot">
@@ -57,7 +57,7 @@
       <view class="info-card">
         <view class="info-card__title">关于这条邀请</view>
         <view class="info-card__desc" wx:if="{{sourceText == '实时云端数据'}}">名单实时同步，报名或请假后所有球友立即可见；点击底部按钮即可参与。</view>
-        <view class="info-card__desc" wx:else>当前展示分享卡片快照，暂不支持在线报名；接入云端后自动切换为实时数据。</view>
+        <view class="info-card__desc" wx:else>当前展示分享时的内容快照，暂不支持在线报名；联网后会自动加载实时名单。</view>
       </view>
     </block>
 

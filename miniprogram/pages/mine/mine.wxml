@@ -64,7 +64,7 @@
         <view class="menu-item__body">
           <view class="menu-item__title">权限设置</view>
         </view>
-        <text class="menu-item__value">定位权限 ›</text>
+        <text class="menu-item__value">授权管理 ›</text>
       </view>
       <view class="menu-divider"></view>
       <view class="menu-item menu-item--compact" bindtap="showAbout">

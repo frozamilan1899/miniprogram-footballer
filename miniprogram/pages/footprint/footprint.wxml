@@ -19,6 +19,7 @@
       <view class="menu-divider"></view>
       <navigator class="footprint-row" url="../footprintRecords/footprintRecords">
         <text class="footprint-label">近期足迹</text>
+        <text wx:if="{{recordCount > 0}}" class="menu-item__value">{{recordCount}} 条</text>
         <text class="menu-item__arrow">›</text>
       </navigator>
     </view>

@@ -16,7 +16,8 @@ Page({
       expired: 0
     },
     showPoster: false,
-    posterPath: ''
+    posterPath: '',
+    recordCount: 0
   },
 
   onShow: function () {
@@ -53,7 +54,8 @@ Page({
           published: (data && data.published) || 0,
           signUps: (data && data.receivedSignUps) || 0,
           leaves: (data && data.receivedLeaves) || 0
-        }
+        },
+        recordCount: (data && data.records) ? data.records.length : 0
       });
     }).catch(function (err) {
       wx.showToast({ title: (err && err.message) || '加载失败', icon: 'none' });
