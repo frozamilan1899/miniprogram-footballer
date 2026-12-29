@@ -13,6 +13,8 @@
       <van-picker show-toolbar="true" columns="{{durationColumns}}" default-index="{{durationDefaultIndex}}" bind:cancel="onDurationPickerCancel" bind:confirm="onDurationPickerConfirm" />
     </van-popup>
 
+    <view wx:if="{{expired}}" class="status-bar">{{inProgress ? '活动进行中，名单与场地仅供查看' : '活动已结束，仅供回顾'}}</view>
+
     <view wx:if="{{!expired && !publishNewActivity}}" class="notice-bar" bindtap="onSubscribeNotice">
       <text class="notice-bar__text">订阅活动通知</text>
       <text class="notice-bar__arrow">订阅 ›</text>

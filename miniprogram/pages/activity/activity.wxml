@@ -27,7 +27,7 @@
     <view wx:if="{{activities.length}}" class="activity-list">
       <van-swipe-cell right-width="{{65}}" wx:for="{{visibleActivities}}" wx:key="_id" wx:for-item="item" data-index="{{index}}" async-close bind:close="onCellClose">
         <navigator class="activity-card" url="../editActivity/editActivity?id={{item._id}}">
-          <view class="activity-date {{item.expired ? 'activity-date--muted' : ''}}">
+          <view class="activity-date {{item.expired && !item.inProgress ? 'activity-date--muted' : ''}}">
             <text class="activity-date__day">{{item.dateBadge}}</text>
             <text class="activity-date__week">{{item.weekDay}}</text>
             <text wx:if="{{item.yearBadge}}" class="activity-date__year">{{item.yearBadge}}</text>
@@ -35,7 +35,7 @@
           <view class="activity-card__body">
             <view class="activity-card__top">
               <text class="activity-card__title">{{item.subjectText}}</text>
-              <text class="activity-status {{item.expired ? 'activity-status--muted' : ''}}">{{item.statusText}}</text>
+              <text class="activity-status {{item.inProgress ? 'activity-status--ongoing' : (item.expired ? 'activity-status--muted' : '')}}">{{item.statusText}}</text>
             </view>
             <view class="activity-card__primary">{{item.shortTime}} · {{item.location.name}}</view>
             <view class="activity-card__secondary">{{item.duration}}分钟 · 请假 {{item.askForLeaveList.length}} 人</view>
@@ -47,7 +47,7 @@
             </view>
             <view class="activity-card__foot">
               <text wx:if="{{!(item.expectedCount > 0)}}">报名 {{item.signUpList.length}} 人</text>
-              <text class="activity-card__link">{{item.expired ? '回顾 ›' : '管理 ›'}}</text>
+              <text class="activity-card__link">{{item.inProgress ? '查看 ›' : (item.expired ? '回顾 ›' : '管理 ›')}}</text>
             </view>
           </view>
         </navigator>

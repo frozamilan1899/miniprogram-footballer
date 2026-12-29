@@ -104,6 +104,11 @@
   flex-shrink: 0;
 }
 
+.invite-status--ongoing {
+  background: #FFF3E0;
+  color: #E68600;
+}
+
 .invite-status--muted {
   background: #F0F0F0;
   color: #888888;
@@ -258,12 +263,12 @@
 }
 
 .member-pill {
-  padding: 6rpx 20rpx;
+  padding: 10rpx 20rpx;
   margin: 0 12rpx 12rpx 0;
   background: #E8F8EE;
-  border-radius: 26rpx;
-  font-size: 24rpx;
-  line-height: 36rpx;
+  border-radius: 999rpx;
+  font-size: 28rpx;
+  line-height: 40rpx;
   color: #07C160;
 }
 

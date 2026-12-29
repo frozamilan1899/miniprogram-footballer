@@ -71,7 +71,9 @@ Page({
     var weekNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
     for (let i = 0; i < activities.length; i++) {
       activities[i].subjectText = util.shortSubject(activities[i].subject, 20);
-      activities[i].expired = currentTime > activities[i].time;
+      var status = util.getActivityStatus(activities[i], currentTime);
+      activities[i].expired = status.expired;
+      activities[i].inProgress = status.inProgress;
       var showParts = (activities[i].showTime || '').split(' ');
       var dateParts = (showParts[0] || '').split('-');
       activities[i].dateBadge = dateParts.length === 3
@@ -83,7 +85,7 @@ Page({
       var activityYear = activityDate ? activityDate.getFullYear() : 0;
       activities[i].yearBadge = activityYear && activityYear !== new Date().getFullYear()
         ? String(activityYear) : '';
-      activities[i].statusText = activities[i].expired ? '已结束' : '报名中';
+      activities[i].statusText = status.statusText;
       var expected = activities[i].expectedCount || 0;
       var signed = (activities[i].signUpList || []).length;
       activities[i].progressPercent = expected > 0

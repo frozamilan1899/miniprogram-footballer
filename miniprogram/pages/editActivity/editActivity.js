@@ -46,6 +46,7 @@ Page({
     timeDisabled: false,
     locationDisabled: false,
     expired: false,
+    inProgress: false,
     // ------------------------------
     markers: [],
     currentLocation: {
@@ -241,18 +242,19 @@ Page({
   },
 
   checkActivityExpired: function(_this) {
-    // 检查本场活动是否已过期
-    var currentTime = new Date().getTime();
-    if (currentTime > _this.data.activityInfo.time) {
-      _this.data.expired = true;
-    } else {
-      _this.data.expired = false;
-    }
+    // 三态：报名中 / 进行中 / 已结束；开球后即不可编辑
+    var status = util.getActivityStatus(_this.data.activityInfo, Date.now());
+    _this.data.expired = status.expired;
+    _this.data.inProgress = status.inProgress;
+    _this.setData({
+      expired: status.expired,
+      inProgress: status.inProgress
+    });
   },
 
   guardEditable: function() {
     if (this.data.expired) {
-      this.notify('warning', '活动已结束，不能修改');
+      this.notify('warning', this.data.inProgress ? '活动进行中，不能修改' : '活动已结束，不能修改');
       return false;
     }
     return true;

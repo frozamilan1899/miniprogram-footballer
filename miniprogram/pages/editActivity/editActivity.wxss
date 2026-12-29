@@ -8,6 +8,18 @@
   overflow-x: hidden;
 }
 
+.status-bar {
+  min-height: 76rpx;
+  margin: var(--space-md) var(--space-md) 0;
+  padding: 18rpx var(--space-md);
+  background: #F0F0F0;
+  border-radius: var(--radius-sm);
+  font-size: 28rpx;
+  line-height: 40rpx;
+  color: #888888;
+  box-sizing: border-box;
+}
+
 .notice-bar {
   display: flex;
   align-items: center;

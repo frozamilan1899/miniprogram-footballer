@@ -43,6 +43,22 @@ function rtrim(str) {
   return str.replace(/(\s*$)/g, "");
 }
 
+// 活动三态：报名中 / 进行中 / 已结束；expired 表示不可再报名或编辑（开球后即为 true）
+function getActivityStatus(activity, now) {
+  var start = Number(activity && activity.time) || 0;
+  var duration = parseInt((activity && activity.duration) || 120, 10);
+  if (!Number.isFinite(duration) || duration <= 0) duration = 120;
+  var current = now || Date.now();
+  var end = start + duration * 60 * 1000;
+  if (current < start) {
+    return { code: 'upcoming', expired: false, inProgress: false, statusText: '报名中' };
+  }
+  if (current < end) {
+    return { code: 'ongoing', expired: true, inProgress: true, statusText: '进行中' };
+  }
+  return { code: 'ended', expired: true, inProgress: false, statusText: '已结束' };
+}
+
 // 活动主题等文本的展示截断：换行转空格，最多 max 个字/字符，超出以 … 结尾
 function shortSubject(value, max) {
   var limit = max || 20;
@@ -124,6 +140,7 @@ module.exports = {
   trim: trim,
   ltrim: ltrim,
   rtrim: rtrim,
+  getActivityStatus: getActivityStatus,
   shortSubject: shortSubject,
   showToast: showToast,
   convertDateFromString: convertDateFromString,

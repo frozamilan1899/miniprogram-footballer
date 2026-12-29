@@ -14,7 +14,7 @@
       <view class="activity-card" wx:for="{{visibleActivities}}" wx:key="_id" wx:for-item="item">
         <view class="activity-card__top">
           <text class="activity-card__title">{{item.subjectText}}</text>
-          <text class="activity-status {{item.expired ? 'activity-status--muted' : ''}}">{{item.statusText}}</text>
+          <text class="activity-status {{item.inProgress ? 'activity-status--ongoing' : (item.expired ? 'activity-status--muted' : '')}}">{{item.statusText}}</text>
         </view>
         <view class="activity-card__primary">{{item.showTime}} · {{item.location.name}}</view>
         <view class="activity-card__secondary">{{item.duration}}分钟 · 报名 {{item.signUpList.length}} 人 · {{item.distToLoc}} km</view>

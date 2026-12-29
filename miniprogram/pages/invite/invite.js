@@ -52,7 +52,7 @@ Page({
 
   applySnapshot: function (payload) {
     var formatted = sharePayload.formatTime(payload.time);
-    var expired = Date.now() > payload.time;
+    var status = util.getActivityStatus({ time: payload.time, duration: payload.duration }, Date.now());
     var percent = payload.expectedCount > 0
       ? Math.min(100, Math.round(payload.signUpCount / payload.expectedCount * 100))
       : 0;
@@ -69,8 +69,9 @@ Page({
       signUpCount: payload.signUpCount,
       expectedCount: payload.expectedCount,
       progressPercent: percent,
-      statusText: expired ? '已结束' : '报名中',
-      expired: expired,
+      statusText: status.statusText,
+      expired: status.expired,
+      inProgress: status.inProgress,
       note: payload.note,
       signUpList: [],
       askForLeaveList: [],
@@ -102,7 +103,7 @@ Page({
       return;
     }
     var formatted = sharePayload.formatTime(activity.time);
-    var expired = Date.now() > activity.time;
+    var status = util.getActivityStatus(activity, Date.now());
     var signUpList = Array.isArray(activity.signUpList) ? activity.signUpList : [];
     var askForLeaveList = Array.isArray(activity.askForLeaveList) ? activity.askForLeaveList : [];
     var expected = Number(activity.expectedCount) || 0;
@@ -129,8 +130,9 @@ Page({
       signUpCount: signUpList.length,
       expectedCount: expected,
       progressPercent: percent,
-      statusText: expired ? '已结束' : '报名中',
-      expired: expired,
+      statusText: status.statusText,
+      expired: status.expired,
+      inProgress: status.inProgress,
       note: '',
       signUpList: signUpList,
       askForLeaveList: askForLeaveList,
@@ -146,7 +148,7 @@ Page({
       return;
     }
     if (this.data.expired) {
-      wx.showToast({ title: '活动已结束', icon: 'none' });
+      wx.showToast({ title: this.data.inProgress ? '活动进行中' : '活动已结束', icon: 'none' });
       return;
     }
     var isSignUp = kind === 'signUp';

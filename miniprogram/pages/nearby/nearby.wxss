@@ -103,6 +103,11 @@
   flex-shrink: 0;
 }
 
+.activity-status--ongoing {
+  background: #FFF3E0;
+  color: #E68600;
+}
+
 .activity-status--muted {
   background: #F0F0F0;
   color: #888888;

@@ -79,8 +79,10 @@ Page({
       var currentTime = Date.now();
       merged.forEach(function (activity) {
         activity.subjectText = util.shortSubject(activity.subject, 20);
-        activity.expired = currentTime > activity.time;
-        activity.statusText = activity.expired ? '已结束' : '报名中';
+        var status = util.getActivityStatus(activity, currentTime);
+        activity.expired = status.expired;
+        activity.inProgress = status.inProgress;
+        activity.statusText = status.statusText;
         var expected = activity.expectedCount || 0;
         var signed = (activity.signUpList || []).length;
         activity.progressPercent = expected > 0
