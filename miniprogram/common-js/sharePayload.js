@@ -77,6 +77,8 @@ function formatTime(time) {
   var weekNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   return {
     dateBadge: pad(d.getMonth() + 1) + '/' + pad(d.getDate()),
+    monthText: (d.getMonth() + 1) + '月',
+    dayText: d.getDate() + '日',
     weekDay: weekNames[d.getDay()],
     shortTime: clock,
     showTime: dateStr + ' ' + clock

@@ -79,6 +79,8 @@ Page({
       activities[i].dateBadge = dateParts.length === 3
         ? parseInt(dateParts[1], 10) + '/' + parseInt(dateParts[2], 10)
         : (showParts[0] || '');
+      activities[i].monthText = dateParts.length === 3 ? parseInt(dateParts[1], 10) + '月' : '';
+      activities[i].dayText = dateParts.length === 3 ? parseInt(dateParts[2], 10) + '日' : (showParts[0] || '');
       activities[i].shortTime = showParts[1] || '';
       var activityDate = activities[i].time ? new Date(activities[i].time) : null;
       activities[i].weekDay = activityDate ? weekNames[activityDate.getDay()] : '';

@@ -28,7 +28,8 @@
       <van-swipe-cell right-width="{{65}}" wx:for="{{visibleActivities}}" wx:key="_id" wx:for-item="item" data-index="{{index}}" async-close bind:close="onCellClose">
         <navigator class="activity-card" url="../editActivity/editActivity?id={{item._id}}">
           <view class="activity-date {{item.expired && !item.inProgress ? 'activity-date--muted' : ''}}">
-            <text class="activity-date__day">{{item.dateBadge}}</text>
+            <text wx:if="{{item.monthText}}" class="activity-date__month">{{item.monthText}}</text>
+            <text class="activity-date__day">{{item.dayText}}</text>
             <text class="activity-date__week">{{item.weekDay}}</text>
             <text wx:if="{{item.yearBadge}}" class="activity-date__year">{{item.yearBadge}}</text>
           </view>

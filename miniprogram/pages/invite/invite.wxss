@@ -60,9 +60,17 @@
   background: #B0B0B0;
 }
 
+.invite-date__month {
+  font-size: 22rpx;
+  line-height: 28rpx;
+  color: #FFFFFF;
+  opacity: 0.9;
+}
+
 .invite-date__day {
-  font-size: 28rpx;
+  font-size: 32rpx;
   line-height: 40rpx;
+  font-weight: 600;
   color: #FFFFFF;
 }
 
@@ -152,7 +160,9 @@
 
 .invite-progress__fill {
   height: 100%;
-  background: #07C160;
+  background: linear-gradient(90deg, #FA5151 0%, #FFA94D 12%, #07C160 42%, #07C160 100%);
+  background-size: 400rpx 100%;
+  background-repeat: no-repeat;
   border-radius: 6rpx;
 }
 

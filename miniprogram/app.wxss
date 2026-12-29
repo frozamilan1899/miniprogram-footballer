@@ -82,7 +82,9 @@ page {
 
 .activity-progress__fill {
   height: 100%;
-  background: #07C160;
+  background: linear-gradient(90deg, #FA5151 0%, #FFA94D 12%, #07C160 42%, #07C160 100%);
+  background-size: 240rpx 100%;
+  background-repeat: no-repeat;
   border-radius: 4rpx;
 }
 

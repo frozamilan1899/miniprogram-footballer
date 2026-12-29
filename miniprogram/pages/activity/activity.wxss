@@ -125,9 +125,17 @@
   background: #B0B0B0;
 }
 
+.activity-date__month {
+  font-size: 22rpx;
+  line-height: 28rpx;
+  color: #FFFFFF;
+  opacity: 0.9;
+}
+
 .activity-date__day {
-  font-size: 28rpx;
+  font-size: 32rpx;
   line-height: 40rpx;
+  font-weight: 600;
   color: #FFFFFF;
 }
 

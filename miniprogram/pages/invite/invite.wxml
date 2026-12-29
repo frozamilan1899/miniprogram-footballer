@@ -15,7 +15,8 @@
         </view>
         <view class="invite-card__body">
           <view class="invite-date {{expired && !inProgress ? 'invite-date--muted' : ''}}">
-            <text class="invite-date__day">{{dateBadge}}</text>
+            <text wx:if="{{monthText}}" class="invite-date__month">{{monthText}}</text>
+            <text class="invite-date__day">{{dayText}}</text>
             <text class="invite-date__week">{{weekDay}}</text>
           </view>
           <view class="invite-main">

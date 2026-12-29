@@ -68,14 +68,12 @@
       <view class="form-card__title">参与名单</view>
 
       <view class="member-block">
-        <view class="member-label">报名列表</view>
+        <view class="member-label">报名列表<text class="member-label__count">已有 {{activityInfo.signUpList.length}} 人报名</text></view>
         <view class="member-row">
           <input id="signUp" class="member-input" value="{{fieldSUValue}}" placeholder="{{expired ? '共有' + activityInfo.signUpList.length + '人报名' : '点+号或输入'}}" placeholder-class="member-placeholder" confirm-type="报名" disabled="{{expired}}" bindinput="setSUInput" bindblur="updateActivityInfo" />
           <button wx:if="{{!expired}}" id="signUp" class="member-add" bindtap="inputNameNote">+</button>
         </view>
       </view>
-      <view class="member-divider"></view>
-      <text class="tag-total" hidden="{{!(activityInfo.signUpList.length)}}">已有{{activityInfo.signUpList.length}}人报名</text>
       <view class="tag-list" hidden="{{!(activityInfo.signUpList.length)}}">
         <view class="tag-item" wx:for="{{activityInfo.signUpList}}" wx:key="key" wx:for-item="item">
           <van-tag custom-class="member-tag" size="large" type="success">
@@ -86,14 +84,12 @@
       </view>
 
       <view class="member-block">
-        <view class="member-label">请假列表</view>
+        <view class="member-label">请假列表<text class="member-label__count">已有 {{activityInfo.askForLeaveList.length}} 人请假</text></view>
         <view class="member-row">
           <input id="askForLeave" class="member-input" value="{{fieldAFLValue}}" placeholder="{{expired ? '共有' + activityInfo.askForLeaveList.length + '人请假' : '点+号或输入'}}" placeholder-class="member-placeholder" confirm-type="请假" disabled="{{expired}}" bindinput="setAFLInput" bindblur="updateActivityInfo" />
           <button wx:if="{{!expired}}" id="askForLeave" class="member-add" bindtap="inputNameNote">+</button>
         </view>
       </view>
-      <view class="member-divider"></view>
-      <text class="tag-total" hidden="{{!(activityInfo.askForLeaveList.length)}}">已有{{activityInfo.askForLeaveList.length}}人请假</text>
       <view class="tag-list" hidden="{{!(activityInfo.askForLeaveList.length)}}">
         <view class="tag-item" wx:for="{{activityInfo.askForLeaveList}}" wx:key="key" wx:for-item="item">
           <van-tag custom-class="member-tag" size="large" type="success">
