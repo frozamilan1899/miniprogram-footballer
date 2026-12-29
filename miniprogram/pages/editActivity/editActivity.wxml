@@ -46,7 +46,7 @@
           <text class="expected-unit" wx:if="{{expectedCountInput}}">人</text>
         </view>
       </view>
-      <view class="field-hint">填写后活动卡片显示「报名 6/11」进度</view>
+      <view wx:if="{{!expired}}" class="field-hint">填写后活动卡片显示「报名 6/11」进度</view>
     </view>
 
     <view class="form-card">
@@ -104,7 +104,7 @@
     <view hidden="{{expired}}" class="bottom-bar">
       <view class="bottom-bar__row {{publisher ? '' : 'bottom-bar__row--single'}}">
         <button wx:if="{{publisher}}" class="submit-btn" bindtap="submitActivityInfo">{{submitButtonText}}</button>
-        <button class="share-btn" disabled="{{publishNewActivity}}" open-type="share">转发活动</button>
+        <button class="share-btn" disabled="{{publishNewActivity}}" open-type="share">{{publishNewActivity ? '发布后可转发' : '转发活动'}}</button>
       </view>
     </view>
   </view>
