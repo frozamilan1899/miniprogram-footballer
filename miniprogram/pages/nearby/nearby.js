@@ -87,6 +87,7 @@ Page({
         var signed = (activity.signUpList || []).length;
         activity.progressPercent = expected > 0
           ? Math.min(100, Math.round(signed / expected * 100)) : 0;
+        activity.progressColor = util.getProgressColor(activity.progressPercent);
       });
       that.data.displayActivities = merged;
       that.setData({

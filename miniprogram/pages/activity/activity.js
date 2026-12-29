@@ -93,6 +93,7 @@ Page({
       activities[i].progressPercent = expected > 0
         ? Math.min(100, Math.round(signed / expected * 100))
         : 0;
+      activities[i].progressColor = util.getProgressColor(activities[i].progressPercent);
     }
     return activities;
   },

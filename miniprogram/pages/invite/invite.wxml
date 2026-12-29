@@ -31,9 +31,9 @@
         <view class="invite-card__foot">
           <view class="invite-progress" wx:if="{{expectedCount > 0}}">
             <view class="invite-progress__track">
-              <view class="invite-progress__fill" style="width: {{progressPercent}}%;"></view>
-            </view>
-            <text class="invite-progress__text">报名 {{signUpCount}}/{{expectedCount}} 人</text>
+            <view class="invite-progress__fill" style="width: {{progressPercent}}%; background-color: {{progressColor}};"></view>
+          </view>
+          <text class="invite-progress__text">报名 <text class="invite-progress__num" style="color: {{progressColor}};">{{signUpCount}}</text>/{{expectedCount}} 人</text>
           </view>
           <view class="invite-note" wx:if="{{note}}">发起人备注：{{note}}</view>
         </view>

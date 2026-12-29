@@ -150,24 +150,27 @@
 
 .activity-progress__track {
   width: 240rpx;
-  height: 8rpx;
-  margin-right: 12rpx;
-  background: #E5E5E5;
-  border-radius: 4rpx;
+  height: 12rpx;
+  margin-right: 16rpx;
+  background: #E9F0EB;
+  border-radius: 6rpx;
   overflow: hidden;
 }
 
 .activity-progress__fill {
   height: 100%;
-  background: linear-gradient(90deg, #FA5151 0%, #FFA94D 12%, #07C160 42%, #07C160 100%);
-  background-size: 240rpx 100%;
-  background-repeat: no-repeat;
-  border-radius: 4rpx;
+  border-radius: 6rpx;
+  transition: width 0.25s ease, background-color 0.25s ease;
 }
 
 .activity-progress__text {
   font-size: 24rpx;
-  color: #07C160;
+  color: #888888;
+}
+
+.activity-progress__num {
+  font-size: 26rpx;
+  font-weight: 600;
 }
 
 .empty-state {

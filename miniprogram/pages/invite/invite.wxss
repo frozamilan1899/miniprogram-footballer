@@ -151,25 +151,28 @@
 
 .invite-progress__track {
   width: 400rpx;
-  height: 12rpx;
+  height: 14rpx;
   margin-right: 20rpx;
-  background: #E5E5E5;
-  border-radius: 6rpx;
+  background: #E9F0EB;
+  border-radius: 7rpx;
   overflow: hidden;
 }
 
 .invite-progress__fill {
   height: 100%;
-  background: linear-gradient(90deg, #FA5151 0%, #FFA94D 12%, #07C160 42%, #07C160 100%);
-  background-size: 400rpx 100%;
-  background-repeat: no-repeat;
-  border-radius: 6rpx;
+  border-radius: 7rpx;
+  transition: width 0.25s ease, background-color 0.25s ease;
 }
 
 .invite-progress__text {
   font-size: 24rpx;
   line-height: 34rpx;
-  color: #07C160;
+  color: #888888;
+}
+
+.invite-progress__num {
+  font-size: 26rpx;
+  font-weight: 600;
 }
 
 .invite-note {

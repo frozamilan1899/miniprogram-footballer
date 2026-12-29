@@ -71,6 +71,32 @@ function shortSubject(value, max) {
   return chars.slice(0, limit).join('') + '…';
 }
 
+// 报名进度状态色：红（人数严重不足）→ 橙 → 微信绿（接近满员）
+// 红色只在极低比例出现，避免整条进度条显得警示；色值随报名率平滑过渡。
+var PROGRESS_COLOR_STOPS = [
+  { at: 0, rgb: [250, 81, 81] },
+  { at: 12, rgb: [255, 143, 31] },
+  { at: 30, rgb: [255, 178, 45] },
+  { at: 48, rgb: [79, 195, 128] },
+  { at: 72, rgb: [7, 193, 96] }
+];
+
+function getProgressColor(percent) {
+  var p = Math.max(0, Math.min(100, Number(percent) || 0));
+  for (var i = 0; i < PROGRESS_COLOR_STOPS.length - 1; i++) {
+    if (p <= PROGRESS_COLOR_STOPS[i + 1].at) {
+      var from = PROGRESS_COLOR_STOPS[i];
+      var to = PROGRESS_COLOR_STOPS[i + 1];
+      var ratio = (p - from.at) / (to.at - from.at);
+      return '#' + from.rgb.map(function (channel, index) {
+        var value = Math.round(channel + (to.rgb[index] - channel) * ratio);
+        return ('0' + Math.max(0, Math.min(255, value)).toString(16)).slice(-2);
+      }).join('').toUpperCase();
+    }
+  }
+  return '#07C160';
+}
+
 function showToast(content) {
   wx.showToast({
     icon: 'none',
@@ -142,6 +168,7 @@ module.exports = {
   rtrim: rtrim,
   getActivityStatus: getActivityStatus,
   shortSubject: shortSubject,
+  getProgressColor: getProgressColor,
   showToast: showToast,
   convertDateFromString: convertDateFromString,
   formatDate: formatDate
