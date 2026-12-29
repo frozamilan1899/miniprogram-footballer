@@ -165,7 +165,7 @@ Page({
   },
 
   getCurrentCoordinate: function (_this) {
-    wx.getLocation({
+    wx.getFuzzyLocation({
       success: function (res) {
         _this.data.currentCoordinate.longitude = res.longitude;
         _this.data.currentCoordinate.latitude = res.latitude;

@@ -698,7 +698,7 @@ Page({
    */
   getCurrentLocation: function(e) {
     var that = this;
-    wx.getLocation({
+    wx.getFuzzyLocation({
       success: function(res) {
         console.log(res);
         that.data.currentLocation.longitude = res.longitude;

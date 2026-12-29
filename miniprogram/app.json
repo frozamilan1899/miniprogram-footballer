@@ -27,12 +27,12 @@
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents",
   "permission": {
-    "scope.userLocation": {
-      "desc": "用于选取活动场地、地图选点及附近球场距离筛选"
+    "scope.userFuzzyLocation": {
+      "desc": "用于估算附近球场距离与默认场地"
     }
   },
   "requiredPrivateInfos": [
-    "getLocation",
+    "getFuzzyLocation",
     "chooseLocation"
   ],
   "tabBar": {
