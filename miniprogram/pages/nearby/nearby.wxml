@@ -17,7 +17,7 @@
           <text class="activity-status {{item.inProgress ? 'activity-status--ongoing' : (item.expired ? 'activity-status--muted' : '')}}">{{item.statusText}}</text>
         </view>
         <view class="activity-card__primary">{{item.showTime}} · {{item.venueText}}</view>
-        <view class="activity-card__secondary">{{item.duration}}分钟 · 报名 {{item.signUpList.length}} 人 · {{item.distToLoc}} km</view>
+        <view class="activity-card__secondary">{{item.duration}}分钟 · 报名 {{item.signUpCount}} 人 · {{item.distToLoc}} km</view>
         <block wx:if="{{item.expectedCount > 0 && !item.expired}}">
           <view class="activity-card__divider"></view>
           <view class="activity-card__foot">
@@ -25,7 +25,7 @@
               <view class="activity-progress__track">
                 <view class="activity-progress__fill" style="width: {{item.progressPercent}}%; background-color: {{item.progressColor}};"></view>
               </view>
-              <text class="activity-progress__text">报名 <text class="activity-progress__num" style="color: {{item.progressColor}};">{{item.signUpList.length}}</text>/{{item.expectedCount}} 人</text>
+              <text class="activity-progress__text">报名 <text class="activity-progress__num" style="color: {{item.progressColor}};">{{item.signUpCount}}</text>/{{item.expectedCount}} 人</text>
             </view>
           </view>
         </block>
@@ -44,6 +44,8 @@
       <view class="empty-state__desc">其他球友发布的活动会显示在这里</view>
       <view class="empty-state__btn" bindtap="onRefreshTap">刷新看看</view>
     </view>
+
+    <view class="nearby-note">仅展示 50km 内的同城活动</view>
 
     <van-divider contentPosition="center">同城聚英豪，绿茵显飒姿</van-divider>
   </view>

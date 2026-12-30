@@ -44,7 +44,7 @@
         <view class="member-card__row" wx:if="{{signUpList.length}}">
           <text class="member-card__label">报名（{{signUpList.length}}）</text>
           <view class="member-card__tags">
-            <text wx:for="{{signUpList}}" wx:key="index" class="member-pill {{item.openid && item.openid == myOpenId ? 'member-pill--me' : ''}}">{{item.content}}</text>
+            <text wx:for="{{signUpList}}" wx:key="index" class="member-pill {{item.mine ? 'member-pill--me' : ''}}">{{item.content}}</text>
           </view>
         </view>
         <view class="member-card__row" wx:if="{{askForLeaveList.length}}">

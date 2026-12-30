@@ -118,6 +118,9 @@ App({
           var pages = getCurrentPages();
           for (var i = 0; i < pages.length; i++) {
             if (pages[i].refreshPublisher) pages[i].refreshPublisher();
+            if (pages[i].route === 'pages/activity/activity' && pages[i].onQuery) {
+              pages[i].onQuery(pages[i]);
+            }
           }
         }
         // 云函数可调用即视为云端就绪；公开只读的 list 不依赖 openid

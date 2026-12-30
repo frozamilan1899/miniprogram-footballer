@@ -35,6 +35,11 @@ function get(id) {
   return call('get', { _id: id });
 }
 
+// 编辑页管理视图：仅发布者可拿到含名单 openid 与 version 的完整活动
+function manage(id) {
+  return call('manage', { _id: id });
+}
+
 // 附近页真分页：云端按距离/时间筛选后返回 { items, hasMore, total }
 function nearby(options) {
   return call('nearby', options || {});
@@ -77,17 +82,19 @@ function create(activity) {
   });
 }
 
-function update(activity) {
+// 增量保存：只提交活动字段与名单 ops，不整份提交名单，避免覆盖期间新增的报名/请假
+function update(activity, options) {
+  const opts = options || {};
   return call('update', {
     _id: activity._id,
+    baseVersion: activity.version || 0,
+    memberOps: Array.isArray(opts.memberOps) ? opts.memberOps : [],
     subject: activity.subject,
     time: activity.time,
     showTime: activity.showTime,
     duration: activity.duration,
     expectedCount: activity.expectedCount,
-    location: activity.location,
-    signUpList: activity.signUpList,
-    askForLeaveList: activity.askForLeaveList
+    location: activity.location
   }).then(function (saved) {
     refreshOne(saved);
     return saved;
@@ -126,6 +133,14 @@ function removeMember(id, targetOpenId, targetContent) {
   });
 }
 
+// 修改本人在名单中的展示名（只改自己那一条，不改变报名/请假归属）
+function rename(id, content) {
+  return call('rename', { _id: id, content: content }).then(function (saved) {
+    refreshOne(saved);
+    return saved;
+  });
+}
+
 function refreshOne(saved) {
   if (!saved || !saved._id) return;
   const cache = readCache();
@@ -148,6 +163,23 @@ function importLocalActivities() {
   const pending = locals.filter(function (item) {
     return item && String(item._id || '').indexOf('local_act_') === 0;
   });
+  // 归一化尚未上云的本地活动身份字段，避免备份恢复后残留 local_ 标识
+  const app = getApp();
+  const identity = (app && app.globalData && app.globalData.cloudOpenId) || '';
+  if (identity) {
+    let changed = false;
+    pending.forEach(function (item) {
+      if (item._openid !== identity) {
+        item._openid = identity;
+        changed = true;
+      }
+      if (Array.isArray(item.referredOpenIds) && item.referredOpenIds.indexOf(identity) === -1) {
+        item.referredOpenIds = [identity];
+        changed = true;
+      }
+    });
+    if (changed) writeCache(locals);
+  }
   const BATCH_SIZE = 30;
   let chain = Promise.resolve();
   for (let i = 0; i < pending.length; i += BATCH_SIZE) {
@@ -200,6 +232,7 @@ module.exports = {
   list: list,
   nearby: nearby,
   get: get,
+  manage: manage,
   myFootprint: myFootprint,
   backfillFootprints: backfillFootprints,
   subscribe: subscribe,
@@ -210,6 +243,7 @@ module.exports = {
   signUp: signUp,
   askForLeave: askForLeave,
   removeMember: removeMember,
+  rename: rename,
   clearMine: clearMine,
   importLocalActivities: importLocalActivities,
   isCloudReady: isCloudReady

@@ -4,6 +4,7 @@ const _ = db.command || {};
 var localActivities = require('../../common-js/localActivities.js');
 var cloudActivities = require('../../common-js/cloudActivities.js');
 var util = require('../../common-js/util.js');
+var userLocation = require('../../common-js/userLocation.js');
 
 import Notify from '../../miniprogram_npm/@vant/weapp/notify/notify';
 import Dialog from '../../miniprogram_npm/@vant/weapp/dialog/dialog';
@@ -44,12 +45,13 @@ Page({
 
   onShow: function() {
     console.log("activity->onShow");
-    this.onQuery(this);
     var that = this;
+    // 只同步后拉一次第 1 页，避免两次同页请求乱序覆盖
     cloudActivities.syncToCache().then(function () {
       that.onQuery(that);
     }).catch(function (err) {
       console.warn('sync cloud activities failed:', err);
+      that.onQuery(that);
     });
   },
 
@@ -96,6 +98,11 @@ Page({
         ? Math.min(100, Math.round(signed / expected * 100))
         : 0;
       activities[i].progressColor = util.getProgressColor(activities[i].progressPercent);
+      var ownerId = activities[i]._openid;
+      var identity = app.globalData.cloudOpenId || app.globalData.openid;
+      activities[i].canSwipe = !ownerId
+        || String(ownerId).indexOf('local_') === 0
+        || ownerId === identity;
     }
     return activities;
   },
@@ -142,10 +149,14 @@ Page({
   },
 
   onCopyTap: function (e) {
+    var item = this.data.activities[parseInt(e.currentTarget.dataset.index, 10)];
+    if (!item || !item.canSwipe) return;
     this.data.swipeAction = 'copy';
   },
 
   onDeleteTap: function (e) {
+    var item = this.data.activities[parseInt(e.currentTarget.dataset.index, 10)];
+    if (!item || !item.canSwipe) return;
     this.data.swipeAction = 'delete';
   },
 
@@ -175,18 +186,19 @@ Page({
   // 左滑复制：带出该活动的主题/时长/人数/场地，进入新建态，时间与名单清空
   copyActivity: function (dataIndex, instance) {
     var activityInfo = this.data.activities[dataIndex];
-    if (!activityInfo) {
+    if (!activityInfo || !activityInfo.canSwipe) {
       instance.close();
       return;
     }
     var location = activityInfo.location || {};
+    var fallback = userLocation.getFallbackCoordinate();
     var draft = {
       subject: activityInfo.subject || '',
       duration: activityInfo.duration || '120',
       expectedCount: Number(activityInfo.expectedCount) || 0,
       location: {
-        longitude: Number(location.longitude) || 108.95000,
-        latitude: Number(location.latitude) || 34.26667,
+        longitude: Number(location.longitude) || fallback.longitude,
+        latitude: Number(location.latitude) || fallback.latitude,
         name: String(location.name || '').trim(),
         court: String(location.court || '').trim().slice(0, 20),
         address: String(location.address || '').trim()
@@ -230,7 +242,7 @@ Page({
 
   deleteActivity: function (dataIndex, instance) {
     var activityInfo = this.data.activities[dataIndex];
-    if (!activityInfo) {
+    if (!activityInfo || !activityInfo.canSwipe) {
       instance.close();
       return;
     }

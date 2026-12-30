@@ -1,6 +1,6 @@
-const app = getApp();
 var util = require('../../common-js/util.js');
 var cloudActivities = require('../../common-js/cloudActivities.js');
+var userLocation = require('../../common-js/userLocation.js');
 
 Page({
 
@@ -26,19 +26,21 @@ Page({
     hasMoreActivities: false,
     option1Value: 0,
     option2Value: 'a',
-    currentCoordinate: {
-      longitude: 108.95000,
-      latitude: 34.26667
-    },
-    dataLoaded: false
+    currentCoordinate: userLocation.getFallbackCoordinate(),
+    dataLoaded: false,
+    locationReady: false,
+    requestSeq: 0
   },
 
   onLoad: function () {
+    this.data.locationReady = false;
     this.getCurrentCoordinate(this);
     this.data.dataLoaded = true;
   },
 
   onShow: function () {
+    // 首次定位完成前不加载，避免旧坐标请求覆盖真实坐标结果
+    if (!this.data.locationReady) return;
     this.loadNearbyActivities(0, true);
   },
 
@@ -49,6 +51,10 @@ Page({
   },
 
   onPullDownRefresh: function () {
+    if (!this.data.locationReady) {
+      this.getCurrentCoordinate(this);
+      return;
+    }
     this.loadNearbyActivities(0, true);
   },
 
@@ -63,6 +69,7 @@ Page({
 
   loadNearbyActivities: function (skip, replace) {
     var that = this;
+    var seq = ++that.data.requestSeq;
     var distance = this.convertOption1ValueToRealData(this.data.option1Value);
     var intervalTime = this.convertOption2ValueToRealData(this.data.option2Value);
     var coord = this.data.currentCoordinate;
@@ -74,6 +81,7 @@ Page({
       lat: coord.latitude,
       lng: coord.longitude
     }).then(function (res) {
+      if (seq !== that.data.requestSeq) return;
       var items = (res && res.items) || [];
       var merged = replace ? items : (that.data.displayActivities || []).concat(items);
       var currentTime = Date.now();
@@ -85,7 +93,7 @@ Page({
         activity.statusText = status.statusText;
         activity.venueText = util.venueText(activity.location);
         var expected = activity.expectedCount || 0;
-        var signed = (activity.signUpList || []).length;
+        var signed = activity.signUpCount || 0;
         activity.progressPercent = expected > 0
           ? Math.min(100, Math.round(signed / expected * 100)) : 0;
         activity.progressColor = util.getProgressColor(activity.progressPercent);
@@ -99,6 +107,7 @@ Page({
       });
       wx.stopPullDownRefresh();
     }).catch(function (err) {
+      if (seq !== that.data.requestSeq) return;
       console.warn('load nearby activities failed:', err);
       if (replace) {
         that.data.displayActivities = [];
@@ -140,13 +149,13 @@ Page({
   distanceChanged: function (value) {
     this.data.option1Value = value.detail;
     this.data.displayActivities = [];
-    this.loadNearbyActivities(0, true);
+    if (this.data.locationReady) this.loadNearbyActivities(0, true);
   },
 
   intervalTimeChanged: function (value) {
     this.data.option2Value = value.detail;
     this.data.displayActivities = [];
-    this.loadNearbyActivities(0, true);
+    if (this.data.locationReady) this.loadNearbyActivities(0, true);
   },
 
   convertOption1ValueToRealData: function (option1Value) {
@@ -169,24 +178,18 @@ Page({
   },
 
   getCurrentCoordinate: function (_this) {
-    wx.getFuzzyLocation({
-      success: function (res) {
-        _this.data.currentCoordinate.longitude = res.longitude;
-        _this.data.currentCoordinate.latitude = res.latitude;
-      },
-      fail: function () {
-        var locations = wx.getStorageSync(app.globalData.locationsKey) || [];
-        if (locations.length > 0 && locations[0].location) {
-          _this.data.currentCoordinate.longitude = locations[0].location.longitude;
-          _this.data.currentCoordinate.latitude = locations[0].location.latitude;
-          util.showToast('定位失败，已按常用位置估算距离');
-        } else {
-          util.showToast('定位失败且无常用位置，距离仅供参考');
-        }
-      },
-      complete: function () {
-        _this.loadNearbyActivities(0, true);
+    userLocation.resolveCurrentCoordinate().then(function (result) {
+      _this.data.currentCoordinate.longitude = result.coordinate.longitude;
+      _this.data.currentCoordinate.latitude = result.coordinate.latitude;
+      _this.data.locationReady = true;
+      if (result.source === 'last') {
+        util.showToast('定位失败，已按上次位置筛选');
+      } else if (result.source === 'venue') {
+        util.showToast('定位失败，已按常用位置估算距离');
+      } else if (result.source === 'default') {
+        util.showToast('定位失败且无常用位置，距离仅供参考');
       }
+      _this.loadNearbyActivities(0, true);
     });
   }
 });

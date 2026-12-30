@@ -1,7 +1,22 @@
 const app = getApp();
+const util = require('../../common-js/util.js');
 const localSettings = require('../../common-js/localSettings.js');
 const cloudActivities = require('../../common-js/cloudActivities.js');
 const cloudUserSettings = require('../../common-js/cloudUserSettings.js');
+
+// 与首页一致：只有自己发布的活动才可清理
+function isOwnActivity(activity) {
+  if (!activity) return false;
+  const ownerId = activity._openid;
+  if (!ownerId || String(ownerId).indexOf('local_') === 0) return true;
+  return ownerId === (app.globalData.cloudOpenId || app.globalData.openid);
+}
+
+// 与首页三态口径一致：只有真正结束（开球时刻 + 时长已过）才算「已结束活动」，进行中的活动不清理
+function isExpired(activity, now) {
+  if (!activity || !activity.time) return false;
+  return util.getActivityStatus(activity, now).code === 'ended';
+}
 
 Page({
   data: {
@@ -20,9 +35,11 @@ Page({
   },
 
   refreshStats: function () {
-    this.setData({
-      stats: { expired: localSettings.getActivityStats().expired }
-    });
+    const now = Date.now();
+    const expired = cloudActivities.readCache().filter(function (a) {
+      return isOwnActivity(a) && isExpired(a, now);
+    }).length;
+    this.setData({ stats: { expired: expired } });
   },
 
   syncAppGlobal: function (resetIdentity) {
@@ -30,8 +47,9 @@ Page({
     if (resetIdentity) {
       const openid = 'local_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
       wx.setStorageSync('footballer_local_openid', openid);
-      app.globalData.openid = openid;
-    } else {
+      // 云端已登录时保持真实 OPENID，不被新生成的本地标识覆盖
+      if (!app.globalData.cloudOpenId) app.globalData.openid = openid;
+    } else if (!app.globalData.cloudOpenId) {
       const openid = wx.getStorageSync('footballer_local_openid');
       if (openid) app.globalData.openid = openid;
     }
@@ -47,14 +65,14 @@ Page({
     const that = this;
     wx.showModal({
       title: '清理已结束活动',
-      content: '将删除 ' + expired + ' 场已结束活动，未结束的活动不受影响，确认清理？',
+      content: '将删除 ' + expired + ' 场我发布的已结束活动，他人活动与未结束的活动不受影响，确认清理？',
       confirmColor: '#07C160',
       success: function (res) {
         if (!res.confirm) return;
         if (cloudActivities.isCloudReady()) {
           const now = Date.now();
           const ids = cloudActivities.readCache()
-            .filter(function (a) { return a.time && a.time < now; })
+            .filter(function (a) { return isOwnActivity(a) && isExpired(a, now); })
             .map(function (a) { return a._id; });
           let chain = Promise.resolve(0);
           ids.forEach(function (id) {
@@ -72,7 +90,13 @@ Page({
             wx.showToast({ title: '清理失败', icon: 'none' });
           });
         } else {
-          const removed = localSettings.clearExpiredActivities();
+          const now = Date.now();
+          const cached = cloudActivities.readCache();
+          const remaining = cached.filter(function (a) {
+            return !(isOwnActivity(a) && isExpired(a, now));
+          });
+          const removed = cached.length - remaining.length;
+          if (removed > 0) wx.setStorageSync('footballer_local_activities', remaining);
           that.refreshStats();
           wx.showToast({ title: '已清理 ' + removed + ' 场', icon: 'success' });
         }

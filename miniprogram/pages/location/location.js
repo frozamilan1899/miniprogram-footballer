@@ -2,10 +2,8 @@ const app = getApp();
 const db = app.globalData.db || {};
 const cloudUserSettings = require('../../common-js/cloudUserSettings.js');
 const navigation = require('../../common-js/navigation.js');
-const defaultCoordinate = {
-  longitude: 108.95000,
-  latitude: 34.26667
-};
+const userLocation = require('../../common-js/userLocation.js');
+const defaultCoordinate = userLocation.getFallbackCoordinate();
 
 import Notify from '../../miniprogram_npm/@vant/weapp/notify/notify';
 
@@ -201,9 +199,10 @@ Page({
       return;
     }
     var mapPick = (this.data.formSource === 'map') ? this.data.pendingMapLocation : null;
+    var fallback = mapPick ? null : userLocation.getFallbackCoordinate();
     var location = {
-      longitude: mapPick ? mapPick.longitude : defaultCoordinate.longitude,
-      latitude: mapPick ? mapPick.latitude : defaultCoordinate.latitude,
+      longitude: mapPick ? mapPick.longitude : fallback.longitude,
+      latitude: mapPick ? mapPick.latitude : fallback.latitude,
       name: name,
       court: court,
       address: address

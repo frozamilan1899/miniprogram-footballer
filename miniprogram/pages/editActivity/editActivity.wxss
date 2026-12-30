@@ -280,6 +280,12 @@
   line-height: 40rpx;
 }
 
+.member-tag__name--mine {
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: rgba(7, 193, 96, 0.45);
+}
+
 .member-tag__close {
   margin-left: 10rpx;
   padding: 0 6rpx;
@@ -372,6 +378,7 @@
   font-size: 28rpx;
   line-height: 40rpx;
   color: #191919;
+  flex-shrink: 0;
 }
 
 .member-label__count {
@@ -379,26 +386,7 @@
   font-size: 24rpx;
   line-height: 34rpx;
   color: #8A8A8A;
-}
-
-.member-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.member-input {
-  flex: 1;
-  min-width: 0;
-  height: 48rpx;
-  padding: 0;
-  font-size: 28rpx;
-  line-height: 48rpx;
-  color: #191919;
-}
-
-.member-placeholder {
-  color: #B0B0B0;
+  flex-shrink: 0;
 }
 
 .member-add {
@@ -414,6 +402,16 @@
   line-height: 67rpx;
   text-align: center;
   flex-shrink: 0;
+}
+
+.member-add--wide {
+  width: auto;
+  height: 56rpx;
+  margin: 0 0 0 auto;
+  padding: 0 24rpx;
+  border-radius: 999rpx;
+  font-size: 26rpx;
+  line-height: 56rpx;
 }
 
 .member-add::after {

@@ -15,7 +15,8 @@
 - `miniprogram/common-js/cloudConfig.js`：云环境 ID `footballer-dev-d4ggyq0ypd9125b86`（微信体验版 6 个月，长期用个人版）与订阅消息模板 ID；**不要在业务代码里硬编码环境 ID 或模板 ID**
 - `cloudfunctions/activities/config.js`：订阅模板 ID 与 `miniprogramState`（测试用 `trial`/`developer`，正式发布改回 `formal`），需与 `cloudConfig.js` 保持一致
 - `project.config.json`：AppID `wx0d46f913bb3935e6`，`libVersion` 3.7.8
-- 数据库集合（新环境）：`activities`（ADMINWRITE，读写全部走云函数；`list` / `nearby` 均按 20 条远端分页，云端按距离与时间筛选；本地缓存 `footballer_local_activities` 仅用于离线兜底与统计）、`footprints`（按真实 OPENID 隔离的个人足迹快照，与活动文档解耦，删除活动不影响他人足迹；清空全部数据只删自己的足迹）、`userSettings`（按真实 OPENID 隔离，存名称备注/常用位置/发布偏好；头像仍存本地）
+- 数据库集合（新环境）：`activities`（ADMINWRITE，读写全部走云函数；`list` / `nearby` 均按 20 条远端分页，云端按距离与时间筛选；本地缓存 `footballer_local_activities` 仅用于离线兜底与统计）、`footprints`（按真实 OPENID 隔离的个人足迹快照，与活动文档解耦，删除活动不影响他人足迹；清空全部数据只删自己的足迹；发布者将成员从报名/请假名单移除时视为「未参与」，同步删除该成员足迹快照是预期行为）、`userSettings`（按真实 OPENID 隔离，存名称备注/常用位置/发布偏好；头像仍存本地）
+- 身份与定位约定：真实身份以 `cloudOpenId` 为准，备份恢复与清空数据不覆盖它，本地活动 `_openid` 统一归一化；当前位置优先 `wx.getFuzzyLocation`，成功写入 `footballer_last_coordinate`，失败回退「上次成功定位 → 首个常用位置 → 默认坐标」（`common-js/userLocation.js`），不再把手动填写或定位失败一律落到西安默认坐标
 - 订阅通知：`activities` 云函数在报名/请假/删除时按 `subscribedOpenIds` 下发，一次授权一条，只消费实际收到的人
 
 ## 已知技术债（改造时优先考虑）
@@ -39,8 +40,13 @@
   - 删除：只保留「删除本地活动」，二次确认后从 `footballer_local_activities` 移除，移除「删除他人活动/仅删自己报名」分支
   - tabBar 与页面文件暂不调整，空壳文件（`match`、`calDate.wxs` 等）清理留到最后阶段
 - 输入与展示约定：活动主题用可换行文本框、最多 100 字；首页/附近/邀请页/足迹列表/分享标题统一展示前 20 字并以 … 截断；分享标题格式为「时间 · 地点｜主题」，不加「咱们球场见」前缀；名称备注超过 20 字提示拦截、不静默截断；个人设置云端读写串行排队，避免旧值覆盖新值；场地可选 `location.court`（球场细分，最多 20 字），只在常用位置维护（地图选点后展开表单补填，手动填写也可填），编辑页不再显示细分输入行；展示为「主场地 · 细分」，导航与分享标题带细分，足迹统计仍按 `location.name` 归并
-- 附近页边界：「附近」卡片仅展示他人活动摘要，不提供点击进入详情或在线报名入口，避免社交互动带来的内容风险与隐私问题
-- 已实现（2.0.2.5 / 2.0.2.6）：#11 常用场地细分「几号球场」（`location.court` 贯穿常用位置、编辑页、邀请页、首页/附近、分享载荷与 `activities`/`userSettings` 两个云函数的 cleanLocation）；#5 活动复制（首页左滑「复制」在「删除」左侧，卡片分割线下方左侧保留管理/查看/回顾入口、右下角「左滑复制｜删除」提示；复制带出主题/时长/人数/场地进入新建态，清空时间与名单，不自动带出上一场配置）；已移除足迹海报生成与相册保存功能
-- 清空体验：清空全部数据改串行（先 `activities.clearMine` 删自己的活动与足迹，再 `userSettings.clear` 清配置并写下 `activitiesClearedAt`，最后 `syncToCache`）；`activities.list` 按 `updateTime < activitiesClearedAt` 过滤清空前已存在的他人活动，不改动他人活动文档与他人足迹；边界：他人活动后续被更新会重新出现，暂不建隐藏表
+- 附近页边界：「附近」卡片仅展示他人活动摘要，不提供点击进入详情或在线报名入口，避免社交互动带来的内容风险与隐私问题；附近只展示同城活动，云函数 `nearby` 服务端硬上限 50km（前端「所有距离」文案不变，仍可选 1/5/10km），更远的活动一律不返回；`nearby` 按当前卡片展示所需字段投影（含 `showTime`、`signUpCount`），不下发名单与身份数据，以后附近页做复杂再相应扩展；首次进入用 `locationReady` 门控，定位完成前不发列表请求，并以 `requestSeq` 丢弃过期响应，防止旧坐标结果覆盖真实定位结果；时间口径为「只看未来」——云函数 `nearby` 只查 `time >= now`，已开球（进行中 / 已结束）的活动一律不返回，前端「所有时间 / 三天 / 一周 / 半个月以内」是未来 N 天的上界；首页 `onShow` 只在 `syncToCache` 后拉一次第 1 页
+- 已实现（2.0.2.5 / 2.0.2.6）：#11 常用场地细分「几号球场」（`location.court` 贯穿常用位置、编辑页、邀请页、首页/附近、分享载荷与 `activities`/`userSettings` 两个云函数的 cleanLocation）；#5 活动复制（仅自己发布的活动可左滑，「复制」在「删除」左侧，卡片分割线下方左侧保留管理/查看/回顾入口、右下角「左滑复制｜删除」提示；复制带出主题/时长/人数/场地进入新建态，清空时间与名单，不自动带出上一场配置）；已移除足迹海报生成与相册保存功能
+- 清空体验：「清理已结束活动」统计与删除范围均限定「我发布的」，且「已结束」与三态口径一致（`util.getActivityStatus(...).code === 'ended'`，即开球时刻 + 时长已过），进行中的活动不会被计入或清理；清空全部数据改串行（先 `activities.clearMine` 删自己的活动与足迹，再 `userSettings.clear` 清配置并写下 `activitiesClearedAt`，最后 `syncToCache`）；`activities.list` 按 `updateTime < activitiesClearedAt` 过滤清空前已存在的他人活动，不改动他人活动文档与他人足迹；边界：他人活动后续被更新会重新出现，暂不建隐藏表
+- 并发写入与增量保存：云函数 `activities` 的 `memberAction`（报名/请假）、`subscribeAction`、`removeMemberAction`、`renameAction`、`updateAction`、`removeAction` 统一走 `withActivityTransaction`（`db.startTransaction()` 读-改-写/删单条活动文档，冲突自动重试 4 次），避免少量并发下名单互相覆盖；订阅名额消费 `consumeSubscription` 也在事务内完成，足迹与通知发送 `sendTargets` 在事务提交后处理。活动文档以 `version` 作并发版本号（事务写操作自动 +1，老文档视为 0）；编辑页保存不再整份提交 `signUpList`/`askForLeaveList`，而是记录打开时的名单快照并 diff 出 `memberOps`（add/remove/change）连同 `baseVersion` 提交，`applyMemberOps` 在事务内把 ops 重放到云端最新名单上（幂等、不提示冲突），从而保存活动字段时不会覆盖期间新增的报名/请假
+- 名单身份模型（已取消代填）：名单条目 `{ openid, content, close }` 只能代表本人，`openid` 是真实参与者身份，**发布者不能替他人报名或请假**。不变量：同一活动里一个 openid 最多一条，且报名/请假互斥。写入只有「本人报名/请假」一条路径（`memberAction`，按 openid 过滤两个列表后写入）；`applyMemberOps` 的 `add` 只能加自己（带他人 openid 直接拒绝）、`change` 只能改自己、`remove` 限本人或发布者；`buildRecord` 不再把缺失 openid 的条目补成发布者（历史无身份条目保持 `openid` 为空）。改名走新增的 `rename` action（只改本人那一条，不改变报名/请假归属）。移除走 `removeMemberAction`：**只删匹配到的第一条**（有 openid 按身份+姓名匹配，历史无身份条目按姓名匹配且仅发布者），删带身份的条目才同步 `removeFootprint`。前端：编辑页去掉姓名输入框，只留「+ 我报名 / + 我请假」（用自己备注名），点自己的名字可改名；`decorateMembers` 计算每条的 `mine` 与 `canDelete`，`×` 只对「发布者或本人」渲染，`buildMemberOps` 只产出本人条目的 ops
+- 进行中只读：云函数 `isActivityLocked` 与前端 `getActivityStatus` 口径一致，开球时刻起（`now >= time`）一律拒绝报名、请假、订阅、编辑、改名与移除成员；`time + duration * 60000` 用于区分「进行中」与「已结束」
+- 足迹口径：只统计报名参与，「请假」视为未参与（请假不写足迹快照，从报名改为请假会移除已有快照；回填跳过仅请假活动；`footprintAction` 兼容清理历史遗留的「请假」快照；`updateAction` 的 `memberOps` 增删报名也会按差异补写/删除对应 openid 的足迹快照，失败只记日志不影响保存）。收到请假人次仍在「我的球局」统计卡片单独展示
+- 邀请页读取边界：`activities.get` 也需微信身份，按 id 返回脱敏视图——活动公开信息 + 名单姓名与 `mine` 本人标记 + 服务端算好的 `myStatus`/`isPublisher`，不下发任何 `openid`、`_openid`、`referredOpenIds` 与订阅名单；分享链接即凭证，打开者仍可见分享页全部展示内容。编辑页发布者另走 `activities.manage` 读取含名单 openid 与 `version` 的完整文档，非发布者回退 `get` 只读视图。邀请页拉取失败后保留分享快照并可自动重试：`onShow` 在无在途请求时刷新（首次失败后再进入/返回即重试），并用 `wx.onNetworkStatusChange` 在联网恢复且尚未加载成功时自动重试（`onUnload` 取消监听）；`loadCloud` 以 `cloudLoading` 避免并发重复请求，报名/请假成功后的刷新在忙时排队一次（`cloudPending`）
 - 2.0.3.0 待办：① 上线后看后台是否开放流量主（个人主体累计 100 UV 即可开通）与「喜欢开发者」赞赏（0 抽成），再代码接入 Banner；② #1 报名截止时间（用户待定是否做）
 - 回复使用简体中文

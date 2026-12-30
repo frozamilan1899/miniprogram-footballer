@@ -67,37 +67,37 @@
       <view class="form-card__title">参与名单</view>
 
       <view class="member-block">
-        <view class="member-label"><text class="member-label__title">报名列表</text><text class="member-label__count">已有 {{activityInfo.signUpList.length}} 人报名</text></view>
-        <view class="member-row">
-          <input id="signUp" class="member-input" value="{{fieldSUValue}}" placeholder="{{expired ? '共有' + activityInfo.signUpList.length + '人报名' : '点+号或输入'}}" placeholder-class="member-placeholder" confirm-type="报名" disabled="{{expired}}" bindinput="setSUInput" bindblur="updateActivityInfo" />
-          <button wx:if="{{!expired}}" id="signUp" class="member-add" bindtap="inputNameNote">+</button>
+        <view class="member-label">
+          <text class="member-label__title">报名列表</text>
+          <text class="member-label__count">已有 {{activityInfo.signUpList.length}} 人报名</text>
+          <button wx:if="{{!expired}}" id="signUp" class="member-add member-add--wide" bindtap="inputNameNote">+ 我报名</button>
         </view>
       </view>
       <view class="tag-list" hidden="{{!(activityInfo.signUpList.length)}}">
         <view class="tag-item" wx:for="{{activityInfo.signUpList}}" wx:key="key" wx:for-item="item">
           <van-tag custom-class="member-tag" size="large" type="success">
-            <text class="member-tag__name">{{item.content}}</text>
-            <text wx:if="{{item.close && !expired}}" id="signUp-tag" class="member-tag__close" data-index="{{index}}" catchtap="onTagClose">×</text>
+            <text class="member-tag__name {{item.mine ? 'member-tag__name--mine' : ''}}" data-list="signUpList" data-index="{{index}}" catchtap="onTagTap">{{item.content}}</text>
+            <text wx:if="{{item.canDelete && !expired}}" id="signUp-tag" class="member-tag__close" data-index="{{index}}" catchtap="onTagClose">×</text>
           </van-tag>
         </view>
       </view>
 
       <view class="member-block">
-        <view class="member-label"><text class="member-label__title">请假列表</text><text class="member-label__count">已有 {{activityInfo.askForLeaveList.length}} 人请假</text></view>
-        <view class="member-row">
-          <input id="askForLeave" class="member-input" value="{{fieldAFLValue}}" placeholder="{{expired ? '共有' + activityInfo.askForLeaveList.length + '人请假' : '点+号或输入'}}" placeholder-class="member-placeholder" confirm-type="请假" disabled="{{expired}}" bindinput="setAFLInput" bindblur="updateActivityInfo" />
-          <button wx:if="{{!expired}}" id="askForLeave" class="member-add" bindtap="inputNameNote">+</button>
+        <view class="member-label">
+          <text class="member-label__title">请假列表</text>
+          <text class="member-label__count">已有 {{activityInfo.askForLeaveList.length}} 人请假</text>
+          <button wx:if="{{!expired}}" id="askForLeave" class="member-add member-add--wide" bindtap="inputNameNote">+ 我请假</button>
         </view>
       </view>
       <view class="tag-list" hidden="{{!(activityInfo.askForLeaveList.length)}}">
         <view class="tag-item" wx:for="{{activityInfo.askForLeaveList}}" wx:key="key" wx:for-item="item">
           <van-tag custom-class="member-tag" size="large" type="success">
-            <text class="member-tag__name">{{item.content}}</text>
-            <text wx:if="{{item.close && !expired}}" id="askForLeave-tag" class="member-tag__close" data-index="{{index}}" catchtap="onTagClose">×</text>
+            <text class="member-tag__name {{item.mine ? 'member-tag__name--mine' : ''}}" data-list="askForLeaveList" data-index="{{index}}" catchtap="onTagTap">{{item.content}}</text>
+            <text wx:if="{{item.canDelete && !expired}}" id="askForLeave-tag" class="member-tag__close" data-index="{{index}}" catchtap="onTagClose">×</text>
           </van-tag>
         </view>
       </view>
-      <view class="list-hint">输入姓名报名或请假，点 + 带出备注</view>
+      <view class="list-hint">名单只能由本人报名或请假；点自己的名字可改名，× 可移除自己，发布者可移除任意成员</view>
     </view>
 
     <view hidden="{{expired}}" class="bottom-bar">

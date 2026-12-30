@@ -6,6 +6,7 @@ var localSettings = require('../../common-js/localSettings.js');
 var sharePayload = require('../../common-js/sharePayload.js');
 var cloudConfig = require('../../common-js/cloudConfig.js');
 var navigation = require('../../common-js/navigation.js');
+var userLocation = require('../../common-js/userLocation.js');
 
 import Notify from '../../miniprogram_npm/@vant/weapp/notify/notify';
 import Dialog from '../../miniprogram_npm/@vant/weapp/dialog/dialog';
@@ -33,12 +34,6 @@ Page({
       updateTime: 0,
       referredOpenIds: []
     },
-    signUpMap: {
-      content: ""
-    },
-    askForLeaveMap: {
-      content: ""
-    },
     publishNewActivity: true,
     submitButtonText: '发布活动',
     pendingLocationFromPicker: false,
@@ -50,13 +45,11 @@ Page({
     inProgress: false,
     // ------------------------------
     markers: [],
-    currentLocation: {
-      longitude: 108.95000,
-      latitude: 34.26667,
+    currentLocation: Object.assign({
       name: '',
       court: '',
       address: ''
-    },
+    }, userLocation.getFallbackCoordinate()),
     // ------------------------------
     showTimePickerFlag: false,
     formatter(type, value) {
@@ -183,12 +176,10 @@ Page({
   applyCloneConfig: function (config, keepSubject) {
     var expected = Number(config.expectedCount) || 0;
     var location = Object.assign({
-      longitude: 108.95000,
-      latitude: 34.26667,
       name: '',
       court: '',
       address: ''
-    }, config.location || {});
+    }, userLocation.getFallbackCoordinate(), config.location || {});
     location.court = String(location.court || '').trim().slice(0, 20);
     var activityInfo = {
       subject: keepSubject ? (config.subject || '') : '',
@@ -210,12 +201,11 @@ Page({
     this.data.publisher = true;
     this.data.expired = false;
     this.data.inProgress = false;
+    this._memberSnapshot = null;
     this.data.subjectDisabled = false;
     this.data.timeDisabled = false;
     this.data.locationDisabled = false;
     this.data.pendingLocationFromPicker = false;
-    this.data.signUpMap = { content: '' };
-    this.data.askForLeaveMap = { content: '' };
     var markers = this.createMarkers(location);
     this.data.markers = markers;
     var durationIndex = this.data.durationColumns.indexOf(activityInfo.duration);
@@ -235,9 +225,7 @@ Page({
       inProgress: false,
       subjectDisabled: false,
       timeDisabled: false,
-      locationDisabled: false,
-      fieldSUValue: '',
-      fieldAFLValue: ''
+      locationDisabled: false
     });
   },
 
@@ -291,19 +279,115 @@ Page({
   },
 
   queryDataFromCloud: function() {
-    // 从云端读取指定 id 的活动（公开只读）
+    // 发布者走管理视图（含名单 openid 与 version），其他人回退脱敏只读视图
     var that = this;
     wx.showLoading({ title: '加载中' });
-    cloudActivities.get(that.data.activityId).then(function (activity) {
+    cloudActivities.manage(that.data.activityId).then(function (activity) {
+      that.data.publisher = true;
       that.data.activityInfo = activity;
+      that.initMemberSnapshot(activity);
       that.checkActivityExpired(that);
       that.adjustUIItems(that);
       that.queryAndSetLoacation(that);
     }).catch(function () {
-      that.notify('warning', '活动不存在或已被发布者删除');
+      // 脱敏的只读视图不含 referredOpenIds，补空数组避免发布者保存时报错
+      return cloudActivities.get(that.data.activityId).then(function (activity) {
+        that.data.publisher = !!activity.isPublisher;
+        if (!Array.isArray(activity.referredOpenIds)) activity.referredOpenIds = [];
+        that.data.activityInfo = activity;
+        that.initMemberSnapshot(activity);
+        that.checkActivityExpired(that);
+        that.adjustUIItems(that);
+        that.queryAndSetLoacation(that);
+      }).catch(function () {
+        that.notify('warning', '活动不存在或已被发布者删除');
+      });
     }).then(function () {
       wx.hideLoading();
     });
+  },
+
+  // 记录打开活动时的名单快照，保存时据此生成增量操作，避免整份覆盖
+  initMemberSnapshot: function (activity) {
+    if (!activity) {
+      this._memberSnapshot = null;
+      return;
+    }
+    this._memberSnapshot = {
+      signUpList: (activity.signUpList || []).map(function (m) {
+        return { openid: (m && m.openid) || '', content: (m && m.content) || '' };
+      }),
+      askForLeaveList: (activity.askForLeaveList || []).map(function (m) {
+        return { openid: (m && m.openid) || '', content: (m && m.content) || '' };
+      })
+    };
+  },
+
+  // 计算每条名单的「是否本人」与「是否可删」：发布者可删任意成员，参与者只能删自己
+  // 取消代填后不存在借用身份的条目，历史无 openid 条目仅发布者可删
+  decorateMembers: function (activity) {
+    if (!activity) return activity;
+    var identity = this.getCurrentIdentity(activity._openid);
+    var isPublisher = !!this.data.publisher;
+    ['signUpList', 'askForLeaveList'].forEach(function (key) {
+      var list = activity[key];
+      if (!Array.isArray(list)) return;
+      list.forEach(function (m) {
+        if (!m) return;
+        var mine = (typeof m.mine === 'boolean')
+          ? m.mine
+          : (!!identity && !!m.openid && m.openid === identity);
+        m.mine = mine;
+        m.canDelete = isPublisher || mine;
+      });
+    });
+    return activity;
+  },
+
+  // 对比当前名单与快照，产出 add / remove / change 增量操作
+  // 取消代填后只允许操作本人条目：他人条目一律不产出 ops，避免保存被云端拒绝
+  buildMemberOps: function (activity) {
+    var snapshot = this._memberSnapshot;
+    if (!snapshot || !activity) return [];
+    var identity = this.getCurrentIdentity(activity._openid);
+    var ops = [];
+    function keyOf(m) {
+      return (m && m.openid) ? ('id:' + m.openid) : ('name:' + ((m && m.content) || ''));
+    }
+    function isSelf(m) {
+      return !!(m && m.openid && identity && m.openid === identity);
+    }
+    function collect(listKey) {
+      var base = snapshot[listKey] || [];
+      var current = activity[listKey] || [];
+      var baseMap = {};
+      var currentMap = {};
+      base.forEach(function (m) { baseMap[keyOf(m)] = m; });
+      current.forEach(function (m) { currentMap[keyOf(m)] = m; });
+      base.forEach(function (m) {
+        if (!currentMap[keyOf(m)] && isSelf(m)) {
+          ops.push({ list: listKey, op: 'remove', openid: m.openid || '', content: m.content || '' });
+        }
+      });
+      current.forEach(function (m) {
+        if (!isSelf(m)) return;
+        var old = baseMap[keyOf(m)];
+        if (!old) {
+          ops.push({ list: listKey, op: 'add', openid: m.openid || '', content: m.content || '' });
+        } else if (old.content !== m.content) {
+          ops.push({
+            list: listKey,
+            op: 'change',
+            openid: m.openid || '',
+            content: old.content || '',
+            newContent: m.content || ''
+          });
+        }
+      });
+    }
+    collect('signUpList');
+    collect('askForLeaveList');
+    return ops;
   },
 
   queryDataFromCache: function() {
@@ -323,6 +407,7 @@ Page({
       this.queryDataFromCloud();
       return;
     }
+    this.initMemberSnapshot(this.data.activityInfo);
     this.checkActivityExpired(this);
     this.adjustUIItems(this);
     this.queryAndSetLoacation(this);
@@ -367,6 +452,9 @@ Page({
         locationDisabled: !isPublisher || this.data.expired
       });
     }
+    // 身份就绪后重算名单权限：发布者可删任意成员，参与者只能删自己
+    this.decorateMembers(this.data.activityInfo);
+    this.setData({ activityInfo: this.data.activityInfo });
   },
 
   adjustUIItems: function(_this) {
@@ -380,23 +468,8 @@ Page({
     if (_this.data.expired) {
       _this.renderPage(_this, true);
       _this.notify('warning', '活动已过期');
-    } else {
-      _this.checkTagListForClose(_this);
     }
-  },
-
-  checkTagListForClose: function(_this) {
-    // 本地参与名单/请假名单均可在本机删除
-    for (let i = 0; i < _this.data.activityInfo.signUpList.length; i++) {
-      if (_this.data.activityInfo.signUpList[i] != null) {
-        _this.data.activityInfo.signUpList[i].close = true;
-      }
-    }
-    for (let i = 0; i < _this.data.activityInfo.askForLeaveList.length; i++) {
-      if (_this.data.activityInfo.askForLeaveList[i] != null) {
-        _this.data.activityInfo.askForLeaveList[i].close = true;
-      }
-    }
+    _this.decorateMembers(_this.data.activityInfo);
   },
 
   queryAndSetLoacation: function(_this) {
@@ -440,42 +513,6 @@ Page({
       return;
     }
     this.data.activityInfo.subject = subject;
-  },
-
-  setSUInput: function(event) {
-    if (!this.guardEditable()) return;
-    var inputStr = (event.detail && event.detail.value !== undefined) ? event.detail.value : event.detail;
-    this.data.signUpMap = {
-      content: (inputStr && inputStr.length > 0) ? util.trim(inputStr) : '',
-      close: true
-    };
-  },
-
-  setAFLInput: function(event) {
-    if (!this.guardEditable()) return;
-    var inputStr = (event.detail && event.detail.value !== undefined) ? event.detail.value : event.detail;
-    this.data.askForLeaveMap = {
-      content: (inputStr && inputStr.length > 0) ? util.trim(inputStr) : '',
-      close: true
-    };
-  },
-
-  resetSUMap: function (_this) {
-    _this.data.signUpMap = {
-      content: ''
-    };
-    _this.setData({
-      fieldSUValue: '',
-    });
-  },
-
-  resetAFLMap: function (_this) {
-    _this.data.askForLeaveMap = {
-      content: ''
-    };
-    _this.setData({
-      fieldAFLValue: '',
-    });
   },
 
   notify: function(tp, msg) {
@@ -531,16 +568,9 @@ Page({
       return;
     }
     // 添加这场活动关联的openid
+    if (!Array.isArray(this.data.activityInfo.referredOpenIds)) this.data.activityInfo.referredOpenIds = [];
     if (-1 == this.data.activityInfo.referredOpenIds.indexOf(app.globalData.openid)) {
       this.data.activityInfo.referredOpenIds.push(app.globalData.openid);
-    }
-    // 如果有报名信息添加
-    if (this.data.signUpMap != null && this.data.signUpMap.content != '') {
-      this.data.activityInfo.signUpList.push(this.data.signUpMap);
-    }
-    // 如果有请假信息添加
-    if (this.data.askForLeaveMap != null && this.data.askForLeaveMap.content != '') {
-      this.data.activityInfo.askForLeaveList.push(this.data.askForLeaveMap);
     }
     this.data.activityInfo.updateTime = new Date().getTime();
     var that = this;
@@ -551,12 +581,11 @@ Page({
       that.data.activityInfo = saved;
       that.data.activityId = saved._id;
       that.deleteNoneElementsInArray(that);
+      that.decorateMembers(that.data.activityInfo);
       that.setData({
         activityInfo: that.data.activityInfo,
         activityId: that.data.activityId
       });
-      that.resetSUMap(that);
-      that.resetAFLMap(that);
       that.notify('success', '发布活动成功');
       that.refreshListPage();
       that.delayToHomePage(that);
@@ -570,44 +599,40 @@ Page({
     _this.toListPage();
   },
 
-  updateActivityInfo: function(e) {
+  updateActivityInfo: function() {
     if (!this.guardEditable()) return;
-    // 带事件参数的入口来自报名/请假输入框与名称备注快捷填入
-    var tagId = e && e.target ? e.target.id : (e && e.currentTarget ? e.currentTarget.id : '');
-    if ('signUp' === tagId || 'askForLeave' === tagId) {
-      this.addLocalName(tagId);
-      return;
-    }
     if (this.data.publishNewActivity) {
-      console.log('input SU or AFL data');
+      console.log('update skipped: publishing new activity');
       return;
     }
     if (!this.data.publisher) {
-      this.notify('warning', '仅可编辑本地活动');
+      this.notify('warning', '仅可编辑自己发布的活动');
       return;
     }
     // 更新活动基本信息并保存到本地
     if (!this.commitExpectedCount()) {
       return;
     }
+    if (!Array.isArray(this.data.activityInfo.referredOpenIds)) this.data.activityInfo.referredOpenIds = [];
     if (-1 == this.data.activityInfo.referredOpenIds.indexOf(app.globalData.openid)) {
       this.data.activityInfo.referredOpenIds.push(app.globalData.openid);
     }
     var _this = this;
     this.data.activityInfo.updateTime = new Date().getTime();
+    var memberOps = this.buildMemberOps(this.data.activityInfo);
     var task = cloudActivities.isCloudReady()
-      ? cloudActivities.update(this.data.activityInfo)
+      ? cloudActivities.update(this.data.activityInfo, { memberOps: memberOps })
       : Promise.resolve(localActivities.saveLocalActivity(this.data.activityInfo));
     task.then(function (saved) {
       _this.data.activityInfo = saved;
       _this.data.activityId = saved._id;
+      _this.initMemberSnapshot(saved);
       _this.deleteNoneElementsInArray(_this);
+      _this.decorateMembers(_this.data.activityInfo);
       _this.setData({
         activityInfo: _this.data.activityInfo,
         activityId: _this.data.activityId
       });
-      _this.resetSUMap(_this);
-      _this.resetAFLMap(_this);
       _this.notify('success', '活动已保存');
       _this.refreshListPage();
       _this.delayToHomePage(_this);
@@ -616,22 +641,22 @@ Page({
     });
   },
 
-  // 本地参与名单/请假名单：按姓名去重，写入本地活动
+  // 本人报名 / 请假：取消代填后，名单条目只能代表本人，姓名取自己的备注
   addLocalName: function(tagId) {
     if (!this.guardEditable()) return;
     var isSignUp = ('signUp' === tagId);
-    var map = isSignUp ? this.data.signUpMap : this.data.askForLeaveMap;
-    var name = (map && map.content || '').trim();
+    var name = (this.data.nameNote || '').trim();
     if (!name) {
+      this.notify('warning', '请先在「我的备注」中设置名字');
       return;
     }
     var listKey = isSignUp ? 'signUpList' : 'askForLeaveList';
     var otherKey = isSignUp ? 'askForLeaveList' : 'signUpList';
+    var identity = this.getCurrentIdentity(this.data.activityInfo._openid);
     var list = this.data.activityInfo[listKey] || [];
     for (let i = 0; i < list.length; i++) {
-      if (list[i] && list[i].content === name) {
-        this.notify('warning', name + (isSignUp ? '已报名' : '已请假'));
-        if (isSignUp) { this.resetSUMap(this); } else { this.resetAFLMap(this); }
+      if (list[i] && identity && list[i].openid === identity) {
+        this.notify('warning', '你已在' + (isSignUp ? '报名' : '请假') + '名单中');
         return;
       }
     }
@@ -644,11 +669,12 @@ Page({
         : cloudActivities.askForLeave(this.data.activityId, name);
     } else {
       // 新建活动尚未有 ID：先暂存内存名单，发布时随 create 一并上云
-      list.push({ content: name, close: true, openid: app.globalData.cloudOpenId || '' });
+      list.push({ content: name, close: true, openid: identity || '' });
       this.data.activityInfo[listKey] = list;
       this.data.activityInfo[otherKey] = (this.data.activityInfo[otherKey] || []).filter(function (item) {
-        return !item || item.content !== name;
+        return !item || !identity || item.openid !== identity;
       });
+      if (!Array.isArray(this.data.activityInfo.referredOpenIds)) this.data.activityInfo.referredOpenIds = [];
       if (-1 == this.data.activityInfo.referredOpenIds.indexOf(app.globalData.openid)) {
         this.data.activityInfo.referredOpenIds.push(app.globalData.openid);
       }
@@ -659,14 +685,14 @@ Page({
     }
     task.then(function (saved) {
       that.data.activityInfo = saved;
+      if (canUseCloud) that.initMemberSnapshot(saved);
       if (saved && saved._id) that.data.activityId = saved._id;
       that.deleteNoneElementsInArray(that);
+      that.decorateMembers(that.data.activityInfo);
       that.setData({
         activityInfo: that.data.activityInfo,
         activityId: that.data.activityId
       });
-      that.resetSUMap(that);
-      that.resetAFLMap(that);
       that.notify('success', name + (isSignUp ? '已加入报名名单' : '已加入请假名单'));
       that.refreshListPage();
     }).catch(function (err) {
@@ -674,55 +700,121 @@ Page({
     });
   },
 
+  // 点击自己名字改名：只改本人那一条的展示名，不改变报名/请假归属
+  onTagTap: function (e) {
+    if (!this.guardEditable()) return;
+    var listKey = e.currentTarget.dataset.list;
+    var dataIndex = parseInt(e.currentTarget.dataset.index, 10);
+    var list = this.data.activityInfo[listKey] || [];
+    var member = list[dataIndex];
+    if (!member) return;
+    if (!member.mine) {
+      // 只有本人能改自己的名字
+      return;
+    }
+    var that = this;
+    wx.showModal({
+      title: '修改我的名字',
+      editable: true,
+      placeholderText: '输入新的名字',
+      content: member.content,
+      success: function (res) {
+        if (!res.confirm) return;
+        var name = (res.content || '').trim().slice(0, 20);
+        if (!name) {
+          that.notify('warning', '请填写姓名');
+          return;
+        }
+        if (name === member.content) return;
+        var canUseCloud = cloudActivities.isCloudReady() && !that.data.publishNewActivity && !!that.data.activityId;
+        var task = canUseCloud
+          ? cloudActivities.rename(that.data.activityId, name)
+          : Promise.resolve(that.renameLocalMember(listKey, dataIndex, name));
+        task.then(function (saved) {
+          that.data.activityInfo = saved || that.data.activityInfo;
+          if (canUseCloud) that.initMemberSnapshot(saved);
+          that.deleteNoneElementsInArray(that);
+          that.decorateMembers(that.data.activityInfo);
+          that.setData({ activityInfo: that.data.activityInfo });
+          that.notify('success', '已改名为' + name);
+          that.refreshListPage();
+        }).catch(function (err) {
+          that.notify('warning', '改名失败：' + (err && err.message ? err.message : '请重试'));
+        });
+      }
+    });
+  },
+
+  // 未上云（新建活动）时在内存名单里改自己的名字
+  renameLocalMember: function (listKey, dataIndex, name) {
+    var list = this.data.activityInfo[listKey] || [];
+    if (list[dataIndex]) list[dataIndex].content = name;
+    this.data.activityInfo.updateTime = new Date().getTime();
+    if (!this.data.publishNewActivity && this.data.activityId) {
+      return localActivities.saveLocalActivity(this.data.activityInfo);
+    }
+    return this.data.activityInfo;
+  },
+
   // 点击报名或者请假标签的删除按钮后触发
   onTagClose: function (e) {
     if (!this.guardEditable()) return;
-    console.log(e);
     var that = this;
+    var dataIndex = parseInt(e.currentTarget.dataset.index, 10);
+    var tagId = e.currentTarget.id;
+    var listKey = ('signUp-tag' === tagId) ? 'signUpList' : 'askForLeaveList';
+    var tagDeleteTip = ('signUp-tag' === tagId) ? '取消报名' : '取消请假';
+    var list = that.data.activityInfo[listKey] || [];
+    var member = (dataIndex >= 0 && dataIndex < list.length) ? list[dataIndex] : null;
+    if (!member) return;
+    // 前端先按权限拦截：发布者可删任意成员，参与者只能删自己
+    if (!member.canDelete) {
+      that.notify('warning', '只有发布者或本人可以移除该成员');
+      return;
+    }
     Dialog.confirm({
       title: '提示',
-      message: '确认是否取消？',
+      message: member.mine ? '确认取消？' : '确认移除「' + member.content + '」？',
       zIndex: 999
     }).then(() => {
-      var dataIndex = parseInt(e.currentTarget.dataset.index);
-      var tagId = e.currentTarget.id;
-      var listKey = ('signUp-tag' === tagId) ? 'signUpList' : 'askForLeaveList';
-      var tagDeleteTip = ('signUp-tag' === tagId) ? '取消报名' : '取消请假';
-      var list = that.data.activityInfo[listKey] || [];
-      if (dataIndex >= 0 && dataIndex < list.length) {
-        var member = list[dataIndex];
-        var task;
-        var canUseCloud = cloudActivities.isCloudReady() && !that.data.publishNewActivity && !!that.data.activityId;
-        if (canUseCloud) {
-          // 云端原子移除：有 openid 按身份删，历史导入记录按姓名删（仅发布者）
-          task = cloudActivities.removeMember(
-            that.data.activityId,
-            (member && member.openid) || '',
-            (member && member.content) || ''
-          );
-        } else {
-          // 新建活动尚未有 ID：仅从内存名单移除
-          list.splice(dataIndex, 1);
-          that.data.activityInfo[listKey] = list;
-          that.data.activityInfo.updateTime = new Date().getTime();
-          task = (!that.data.publishNewActivity && that.data.activityId)
-            ? Promise.resolve(localActivities.saveLocalActivity(that.data.activityInfo))
-            : Promise.resolve(that.data.activityInfo);
+      var task;
+      var canUseCloud = cloudActivities.isCloudReady() && !that.data.publishNewActivity && !!that.data.activityId;
+      if (canUseCloud) {
+        // 云端精确删一条：有 openid 按身份+姓名删，历史导入记录按姓名删（仅发布者）
+        // 脱敏只读视图不带 openid，本人条目用当前身份补齐，避免被当成历史记录
+        var targetOpenId = (member && member.openid) || '';
+        if (!targetOpenId && member.mine) {
+          targetOpenId = that.getCurrentIdentity(that.data.activityInfo._openid) || '';
         }
-        task.then(function (saved) {
-          that.data.activityInfo = saved;
-          if (saved && saved._id) that.data.activityId = saved._id;
-          that.deleteNoneElementsInArray(that);
-          that.setData({
-            activityInfo: that.data.activityInfo,
-            activityId: that.data.activityId
-          });
-          that.notify('success', tagDeleteTip + '成功');
-          that.refreshListPage();
-        }).catch(function (err) {
-          that.notify('warning', tagDeleteTip + '失败：' + (err && err.message ? err.message : '请重试'));
-        });
+        task = cloudActivities.removeMember(
+          that.data.activityId,
+          targetOpenId,
+          (member && member.content) || ''
+        );
+      } else {
+        // 新建活动尚未有 ID：仅从内存名单移除
+        list.splice(dataIndex, 1);
+        that.data.activityInfo[listKey] = list;
+        that.data.activityInfo.updateTime = new Date().getTime();
+        task = (!that.data.publishNewActivity && that.data.activityId)
+          ? Promise.resolve(localActivities.saveLocalActivity(that.data.activityInfo))
+          : Promise.resolve(that.data.activityInfo);
       }
+      task.then(function (saved) {
+        that.data.activityInfo = saved;
+        if (canUseCloud) that.initMemberSnapshot(saved);
+        if (saved && saved._id) that.data.activityId = saved._id;
+        that.deleteNoneElementsInArray(that);
+        that.decorateMembers(that.data.activityInfo);
+        that.setData({
+          activityInfo: that.data.activityInfo,
+          activityId: that.data.activityId
+        });
+        that.notify('success', tagDeleteTip + '成功');
+        that.refreshListPage();
+      }).catch(function (err) {
+        that.notify('warning', tagDeleteTip + '失败：' + (err && err.message ? err.message : '请重试'));
+      });
     }).catch(() => {
       // on cancel
     });
@@ -737,6 +829,7 @@ Page({
   }, 
 
   removeNoneElements: function(array) {
+    if (!Array.isArray(array)) return;
     array.forEach(function (item, index, arr) {
       if (item == null) {
         arr.splice(index, 1);
@@ -787,35 +880,27 @@ Page({
    */
   getCurrentLocation: function(e) {
     var that = this;
-    wx.getFuzzyLocation({
-      success: function(res) {
-        console.log(res);
-        that.data.currentLocation.longitude = res.longitude;
-        that.data.currentLocation.latitude = res.latitude;
-      },
-      fail: function(res) {
-        console.log(res);
-      },
-      complete: function(res) {
-        var activityInfo = that.data.activityInfo;
-        // 新建活动：开启「跟随常用位置」时带出首个常用位置
-        var preferredLocation = that.data.publishNewActivity
-          ? localSettings.getDefaultVenueLocation() : null;
-        activityInfo.location = preferredLocation
-          ? Object.assign({}, preferredLocation, {
-            court: String(preferredLocation.court || '').trim().slice(0, 20)
-          })
-          : that.data.currentLocation;
-        that.data.activityInfo = activityInfo;
-        var markers = that.createMarkers(that.data.activityInfo.location);
-        that.data.markers = markers;
-        that.deleteNoneElementsInArray(that);
-        that.setData({
-          activityInfo: activityInfo,
-          markers: that.data.markers
-        });
-      }
-    })
+    userLocation.resolveCurrentCoordinate().then(function (result) {
+      that.data.currentLocation.longitude = result.coordinate.longitude;
+      that.data.currentLocation.latitude = result.coordinate.latitude;
+      var activityInfo = that.data.activityInfo;
+      // 新建活动：开启「跟随常用位置」时带出首个常用位置
+      var preferredLocation = that.data.publishNewActivity
+        ? localSettings.getDefaultVenueLocation() : null;
+      activityInfo.location = preferredLocation
+        ? Object.assign({}, preferredLocation, {
+          court: String(preferredLocation.court || '').trim().slice(0, 20)
+        })
+        : that.data.currentLocation;
+      that.data.activityInfo = activityInfo;
+      var markers = that.createMarkers(that.data.activityInfo.location);
+      that.data.markers = markers;
+      that.deleteNoneElementsInArray(that);
+      that.setData({
+        activityInfo: activityInfo,
+        markers: that.data.markers
+      });
+    });
   },
 
   openLocation: function(e) {
@@ -972,6 +1057,7 @@ Page({
     _this.data.nameNote = wx.getStorageSync(app.globalData.noteKey) || '';
   },
 
+  // 「+ 我报名 / + 我请假」：取消代填后只能本人报名或请假，姓名取自己的备注
   inputNameNote: function (e) {
     if (!this.guardEditable()) return;
     if (this.data.nameNote.length === 0) {
@@ -991,39 +1077,9 @@ Page({
       return;
     }
 
-    if (e) {
-      var tagId = e.target.id;
-      if ("signUp" == tagId) { 
-        this.data.signUpMap = {
-          content: this.data.nameNote,
-          close: true
-        };
-        this.setData({
-          fieldSUValue: this.data.nameNote
-        });
-        this.resetAFLMap(this);
-
-        // 延迟0.5秒自动提交
-        var that = this;
-        setTimeout(function () {
-          that.updateActivityInfo(e);
-        }, 500);
-      } else if ("askForLeave" == tagId) {
-        this.data.askForLeaveMap = {
-          content: this.data.nameNote,
-          close: true
-        };
-        this.setData({
-          fieldAFLValue: this.data.nameNote
-        });
-        this.resetSUMap(this);
-
-        // 延迟0.5秒自动提交
-        var that = this;
-        setTimeout(function () {
-          that.updateActivityInfo(e);
-        }, 500);
-      }
+    var tagId = e && e.currentTarget ? e.currentTarget.id : (e && e.target ? e.target.id : '');
+    if ('signUp' === tagId || 'askForLeave' === tagId) {
+      this.addLocalName(tagId);
     }
   },
 

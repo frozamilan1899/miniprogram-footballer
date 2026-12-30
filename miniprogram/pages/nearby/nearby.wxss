@@ -231,3 +231,11 @@
   line-height: 34rpx;
   color: #B0B0B0;
 }
+
+.nearby-note {
+  padding: 8rpx var(--space-md) 0;
+  text-align: center;
+  font-size: 22rpx;
+  line-height: 32rpx;
+  color: #B0B0B0;
+}

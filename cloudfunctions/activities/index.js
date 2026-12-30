@@ -6,6 +6,8 @@ cloud.init({
 })
 
 const db = cloud.database()
+// 事务使用 throwOnNotFound:false，文档不存在时返回空 data 而非抛错
+const txDb = cloud.database({ throwOnNotFound: false })
 const activities = db.collection('activities')
 const footprints = db.collection('footprints')
 const userSettings = db.collection('userSettings')
@@ -55,6 +57,143 @@ function cleanMemberList(list) {
 async function getById(id) {
   const res = await activities.doc(id).get()
   return res.data
+}
+
+// 事务内读-改-写单个活动文档，避免少量并发报名/请假/订阅时名单与订阅名额互相覆盖。
+// compute 返回 { patch } 表示更新，{ remove: true } 表示删除；返回 fail(...) 等无操作结果表示回滚；返回 null 表示文档不存在。
+// 事务冲突时自动重试，最多 4 次；足迹与通知在事务提交后再处理。
+async function withActivityTransaction(id, compute) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const transaction = await txDb.startTransaction()
+    try {
+      const col = transaction.collection('activities')
+      const res = await col.doc(id).get()
+      const existing = res && res.data
+      if (!existing) {
+        await transaction.rollback()
+        return null
+      }
+      const result = compute(existing)
+      if (!result || (!result.patch && !result.remove)) {
+        await transaction.rollback()
+        return result
+      }
+      if (result.remove) {
+        await col.doc(id).remove()
+      } else {
+        // 所有事务写操作统一递增 concurrentToken（version），老文档缺失视为 0
+        result.patch.version = (Number(existing.version) || 0) + 1
+        await col.doc(id).update({ data: result.patch })
+        if (result.saved) result.saved.version = result.patch.version
+      }
+      await transaction.commit()
+      return result
+    } catch (err) {
+      try { await transaction.rollback() } catch (e) {}
+      if (attempt === 3) throw err
+      await new Promise(function (resolve) { setTimeout(resolve, 50 * (attempt + 1)) })
+    }
+  }
+}
+
+// 把增量名单操作重放到云端最新名单上：op 表达的是「意图」，不依赖客户端快照，重复执行也幂等
+// 取消代填后，名单条目只能代表本人：add 只能加自己，change 只能改自己，remove 限本人或发布者
+// ops: [{ list: 'signUpList'|'askForLeaveList', op: 'add'|'remove'|'change', openid?, content?, newContent? }]
+function applyMemberOps(existing, ops, openid) {
+  if (!Array.isArray(ops) || !ops.length) return null
+  if (ops.length > 50) return fail('单次名单操作过多')
+  const isPublisher = existing._openid === openid
+  const signUpList = cleanMemberList(existing.signUpList)
+  const askForLeaveList = cleanMemberList(existing.askForLeaveList)
+
+  function findSelf(list) {
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].openid && list[i].openid === openid) return i
+    }
+    return -1
+  }
+
+  function findLegacyByName(list, content) {
+    for (let i = 0; i < list.length; i++) {
+      if (!list[i].openid && list[i].content === content) return i
+    }
+    return -1
+  }
+
+  function findByOpenid(list, target) {
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].openid && list[i].openid === target) return i
+    }
+    return -1
+  }
+
+  for (const raw of ops) {
+    const op = raw && typeof raw === 'object' ? raw : {}
+    const listKey = op.list === 'signUpList' || op.list === 'askForLeaveList' ? op.list : ''
+    const kind = String(op.op || '')
+    if (!listKey || ['add', 'remove', 'change'].indexOf(kind) === -1) return fail('名单操作格式不正确')
+    const target = listKey === 'signUpList' ? signUpList : askForLeaveList
+    const other = listKey === 'signUpList' ? askForLeaveList : signUpList
+    const opOpenid = String(op.openid || '').trim()
+    const content = String(op.content || '').trim().slice(0, 20)
+    const newContent = String(op.newContent || '').trim().slice(0, 20)
+
+    if (kind === 'add') {
+      if (!content) return fail('请填写姓名')
+      // 不允许代他人报名或请假
+      if (opOpenid && opOpenid !== openid) return fail('只能报名或请假本人')
+      const idx = findSelf(target)
+      if (idx === -1) {
+        target.push({ openid: openid, content: content, close: true })
+      } else {
+        target[idx].content = content
+      }
+      // 与 memberAction 一致：报名与请假互斥
+      const otherIdx = findSelf(other)
+      if (otherIdx !== -1) other.splice(otherIdx, 1)
+    } else if (kind === 'remove') {
+      // 优先按 op 指定的身份定位（发布者移除他人），否则按姓名匹配历史无身份条目
+      let idx = opOpenid ? findByOpenid(target, opOpenid) : -1
+      if (idx === -1 && content) idx = findLegacyByName(target, content)
+      if (idx === -1) continue
+      const member = target[idx]
+      if (member.openid) {
+        if (member.openid !== openid && !isPublisher) return fail('只有发布者或本人可以移除该成员')
+      } else if (!isPublisher) {
+        return fail('只有发布者可以移除该成员')
+      }
+      target.splice(idx, 1)
+    } else if (kind === 'change') {
+      if (!newContent) return fail('请填写姓名')
+      const idx = findSelf(target)
+      if (idx === -1) return fail('只能修改自己的名字')
+      target[idx].content = newContent
+    }
+  }
+  return { signUpList: signUpList, askForLeaveList: askForLeaveList }
+}
+
+// 与前端三态口径一致：开球时刻起（进行中 / 已结束）不再接受报名、请假、订阅和编辑
+function isActivityLocked(existing, now) {
+  const start = Number(existing.time) || 0
+  return start > 0 && now >= start
+}
+
+// 在事务内原子消费一次订阅名额，返回需要写回的 patch 与本次通知目标
+function consumeSubscription(existing, kind, excludeOpenid) {
+  const isCancel = kind === 'cancel'
+  const field = isCancel ? 'subscribedForCancel' : 'subscribedForProgress'
+  // 兼容旧字段：历史 subscribedOpenIds 视为同时订阅了两类通知
+  let subs = Array.isArray(existing[field]) ? existing[field] : null
+  if (!subs && Array.isArray(existing.subscribedOpenIds)) subs = existing.subscribedOpenIds
+  subs = subs || []
+  const targets = subs.filter(function (o) { return o && o !== excludeOpenid })
+  if (!targets.length) return null
+  // 只消费实际收到通知的人；操作者本人若之前订阅过，保留其次数
+  const remain = subs.filter(function (o) { return o && o === excludeOpenid })
+  const patch = {}
+  patch[field] = remain
+  return { patch: patch, targets: targets }
 }
 
 let footprintsReady = false
@@ -164,13 +303,19 @@ async function listAction(openid, event) {
   })
 }
 
+// 附近页本质是同城活动，服务端硬上限 50km，更远的活动一律不返回
+const MAX_NEARBY_KM = 50
+
 // 附近页：返回他人创建的活动（排除自己发布的），云端按距离/时间筛选后按页返回
+// 时间口径：只看未来——已开球（进行中 / 已结束）的活动一律不返回，时间选项是未来 N 天的上界
 async function nearbyAction(openid, event) {
   const skip = Math.max(0, parseInt(event.skip, 10) || 0)
   const limit = Math.min(100, Math.max(1, parseInt(event.limit, 10) || 20))
   const now = Date.now()
-  const threeDaysAgo = now - 3 * 24 * 60 * 60 * 1000
-  const distance = cleanNumber(event.distance, 0)
+  const requestedDistance = cleanNumber(event.distance, 0)
+  const distance = requestedDistance > 0
+    ? Math.min(requestedDistance, MAX_NEARBY_KM)
+    : MAX_NEARBY_KM
   const intervalTime = cleanNumber(event.intervalTime, 0)
   const lat = cleanNumber(event.lat, 0)
   const lng = cleanNumber(event.lng, 0)
@@ -179,7 +324,7 @@ async function nearbyAction(openid, event) {
   const batch = 100
   let scanSkip = 0
   for (let round = 0; round < 20; round++) {
-    const res = await activities.where({ time: _.gte(threeDaysAgo) })
+    const res = await activities.where({ time: _.gte(now) })
       .orderBy('time', 'asc').skip(scanSkip).limit(batch).get()
     const page = res.data || []
     if (!page.length) break
@@ -189,8 +334,18 @@ async function nearbyAction(openid, event) {
       const loc = act.location || {}
       const dist = haversineKm(lat, lng, cleanNumber(loc.latitude, 0), cleanNumber(loc.longitude, 0))
       if (distance > 0 && dist > distance) return
-      act.distToLoc = dist.toFixed(2)
-      list.push(act)
+      // 附近页只展示摘要，按当前所需字段投影，不下发名单与任何身份数据
+      list.push({
+        _id: act._id,
+        subject: act.subject,
+        time: act.time,
+        showTime: act.showTime,
+        duration: act.duration,
+        expectedCount: act.expectedCount,
+        location: act.location,
+        signUpCount: cleanMemberList(act.signUpList).length,
+        distToLoc: dist.toFixed(2)
+      })
     })
     scanSkip += page.length
     if (page.length < batch) break
@@ -202,54 +357,78 @@ async function nearbyAction(openid, event) {
   })
 }
 
-async function getAction(event) {
+// 邀请页按 id 读取活动：公开展示活动信息与名单姓名，但不下发 openid、订阅名单等身份数据
+async function getAction(event, openid) {
   const id = String(event._id || '').trim()
   if (!id) return fail('缺少活动 ID')
   const existing = await getById(id)
   if (!existing) return fail('活动不存在')
+
+  const signUpList = cleanMemberList(existing.signUpList).map(function (m) {
+    return { content: m.content, close: m.close, mine: !!openid && m.openid === openid }
+  })
+  const askForLeaveList = cleanMemberList(existing.askForLeaveList).map(function (m) {
+    return { content: m.content, close: m.close, mine: !!openid && m.openid === openid }
+  })
+  const myStatus = signUpList.some(function (m) { return m.mine })
+    ? 'signUp'
+    : (askForLeaveList.some(function (m) { return m.mine }) ? 'askForLeave' : '')
+
+  return ok({
+    _id: existing._id,
+    subject: existing.subject,
+    time: existing.time,
+    showTime: existing.showTime,
+    duration: existing.duration,
+    expectedCount: existing.expectedCount,
+    location: existing.location,
+    updateTime: existing.updateTime,
+    signUpList: signUpList,
+    askForLeaveList: askForLeaveList,
+    myStatus: myStatus,
+    isPublisher: !!openid && existing._openid === openid
+  })
+}
+
+// 编辑页管理视图：仅发布者可读取完整活动文档（含名单 openid 与 version），供增量保存与精确移除成员
+async function manageAction(event, openid) {
+  const id = String(event._id || '').trim()
+  if (!id) return fail('缺少活动 ID')
+  const existing = await getById(id)
+  if (!existing) return fail('活动不存在')
+  if (existing._openid !== openid) return fail('只有发布者可以管理活动')
   return ok(existing)
 }
 
 async function subscribeAction(event, openid) {
   const id = String(event._id || '').trim()
   if (!id) return fail('缺少活动 ID')
-  const existing = await getById(id)
-  if (!existing) return fail('活动不存在')
-  if (existing.time && existing.time <= Date.now()) return fail('活动已结束，不能订阅')
-
-  const patch = {}
   const wantProgress = event.progress !== false
   const wantCancel = event.cancel !== false
-  if (wantProgress) {
-    const list = Array.isArray(existing.subscribedForProgress) ? existing.subscribedForProgress : []
-    if (list.indexOf(openid) === -1) list.push(openid)
-    patch.subscribedForProgress = list
-  }
-  if (wantCancel) {
-    const list = Array.isArray(existing.subscribedForCancel) ? existing.subscribedForCancel : []
-    if (list.indexOf(openid) === -1) list.push(openid)
-    patch.subscribedForCancel = list
-  }
-  await activities.doc(id).update({ data: patch })
-  return ok(patch)
+  const result = await withActivityTransaction(id, function (existing) {
+    if (isActivityLocked(existing, Date.now())) return fail('活动已开始或结束，不能订阅')
+    const patch = {}
+    if (wantProgress) {
+      const list = Array.isArray(existing.subscribedForProgress) ? existing.subscribedForProgress.slice() : []
+      if (list.indexOf(openid) === -1) list.push(openid)
+      patch.subscribedForProgress = list
+    }
+    if (wantCancel) {
+      const list = Array.isArray(existing.subscribedForCancel) ? existing.subscribedForCancel.slice() : []
+      if (list.indexOf(openid) === -1) list.push(openid)
+      patch.subscribedForCancel = list
+    }
+    return { patch: patch }
+  })
+  if (!result) return fail('活动不存在')
+  if (result.ok === false) return result
+  return ok(result.patch)
 }
 
-// 一次授权只下发一条通知；按模板分别消费订阅次数，失败不影响主业务
-async function sendNotifications(existing, kind, detail, excludeOpenid) {
+// 事务内已原子消费订阅名额，这里只负责发送；单条失败不影响主业务
+async function sendTargets(existing, kind, detail, targets) {
+  if (!targets || !targets.length) return
   const isCancel = kind === 'cancel'
-  const field = isCancel ? 'subscribedForCancel' : 'subscribedForProgress'
-  // 兼容旧字段：历史 subscribedOpenIds 视为同时订阅了两类通知
-  let subs = Array.isArray(existing[field]) ? existing[field] : null
-  if (!subs && Array.isArray(existing.subscribedOpenIds)) subs = existing.subscribedOpenIds
-  subs = subs || []
-  const targets = subs.filter(function (o) { return o && o !== excludeOpenid })
-  if (!targets.length) return
-
-  // 只消费实际收到通知的人；操作者本人若之前订阅过，保留其次数
-  const remain = subs.filter(function (o) { return o && o === excludeOpenid })
-  const patch = {}
-  patch[field] = remain
-  await activities.doc(existing._id).update({ data: patch })
 
   const templateId = isCancel ? config.templates.cancel : config.templates.progress
   const subject = String(existing.subject || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 17)
@@ -301,17 +480,13 @@ function buildRecord(event, openid) {
     duration: String(event.duration || '120').slice(0, 8),
     expectedCount: cleanCount(event.expectedCount),
     location: cleanLocation(event.location),
-    signUpList: cleanMemberList(event.signUpList).map(function (m) {
-      if (!m.openid) m.openid = openid
-      return m
-    }),
-    askForLeaveList: cleanMemberList(event.askForLeaveList).map(function (m) {
-      if (!m.openid) m.openid = openid
-      return m
-    }),
+    // 取消代填：名单条目只能代表本人，不再把缺失 openid 的历史条目补成发布者
+    signUpList: cleanMemberList(event.signUpList),
+    askForLeaveList: cleanMemberList(event.askForLeaveList),
     referredOpenIds: [openid],
     subscribedForProgress: [],
     subscribedForCancel: [],
+    version: 1,
     updateTime: Date.now()
   }
   return record
@@ -345,110 +520,217 @@ async function importBatchAction(event, openid) {
   return ok({ created: created })
 }
 
+// 保存活动：非名单字段按表单应用，名单只接受增量 ops 并在云端最新名单上重放，绝不整份覆盖
 async function updateAction(event, openid) {
   const id = String(event._id || '')
   if (!id) return fail('缺少活动 ID')
-  const existing = await getById(id)
-  if (!existing) return fail('活动不存在')
-  if (existing._openid !== openid) return fail('只有发布者可以修改活动')
-  if (existing.time && existing.time <= Date.now()) return fail('活动已结束，不能修改')
+  const baseVersion = cleanNumber(event.baseVersion, 0)
+  const memberOps = Array.isArray(event.memberOps) ? event.memberOps : []
+  const result = await withActivityTransaction(id, function (existing) {
+    if (existing._openid !== openid) return fail('只有发布者可以修改活动')
+    if (isActivityLocked(existing, Date.now())) return fail('活动已开始或结束，不能修改')
+    const currentVersion = Number(existing.version) || 0
+    if (baseVersion > currentVersion) return fail('活动版本异常，请刷新后重试')
 
-  const patch = { updateTime: Date.now() }
-  if (event.subject !== undefined) {
-    const subject = String(event.subject || '').trim()
-    if (!subject) return fail('请填写活动主题')
-    if (subject.length > SUBJECT_MAX) return fail('活动主题不能超过 100 字')
-    patch.subject = subject
+    const patch = { updateTime: Date.now() }
+    if (event.subject !== undefined) {
+      const subject = String(event.subject || '').trim()
+      if (!subject) return fail('请填写活动主题')
+      if (subject.length > SUBJECT_MAX) return fail('活动主题不能超过 100 字')
+      patch.subject = subject
+    }
+    if (event.time !== undefined) {
+      const time = cleanNumber(event.time, 0)
+      if (!time) return fail('请选择活动时间')
+      patch.time = time
+    }
+    if (event.showTime !== undefined) patch.showTime = String(event.showTime || '').slice(0, 30)
+    if (event.duration !== undefined) patch.duration = String(event.duration || '120').slice(0, 8)
+    if (event.expectedCount !== undefined) patch.expectedCount = cleanCount(event.expectedCount)
+    if (event.location !== undefined) patch.location = cleanLocation(event.location)
+    if (memberOps.length) {
+      const merged = applyMemberOps(existing, memberOps, openid)
+      if (!merged) return fail('名单操作失败')
+      if (merged.ok === false) return merged
+      patch.signUpList = merged.signUpList
+      patch.askForLeaveList = merged.askForLeaveList
+    }
+    return { patch: patch, saved: Object.assign({}, existing, patch), beforeSignUp: cleanMemberList(existing.signUpList) }
+  })
+  if (!result) return fail('活动不存在')
+  if (result.ok === false) return result
+  // 增量名单操作同步足迹快照：新增报名写快照，移除/改请假删快照，与 signUp / removeMember 口径一致
+  // 足迹为派生快照，同步失败只记日志，不影响已提交的活动保存结果
+  if (memberOps.length && result.beforeSignUp) {
+    try {
+      const afterSignUp = cleanMemberList(result.saved.signUpList)
+      const beforeIds = result.beforeSignUp.map(function (m) { return m.openid }).filter(Boolean)
+      const afterIds = afterSignUp.map(function (m) { return m.openid }).filter(Boolean)
+      for (const oid of afterIds) {
+        if (beforeIds.indexOf(oid) === -1) await upsertFootprint(oid, result.saved, '已报名', true)
+      }
+      for (const oid of beforeIds) {
+        if (afterIds.indexOf(oid) === -1) await removeFootprint(oid, id)
+      }
+    } catch (err) {
+      console.warn('sync footprints after update failed:', id, err && (err.errCode || err.message))
+    }
   }
-  if (event.time !== undefined) {
-    const time = cleanNumber(event.time, 0)
-    if (!time) return fail('请选择活动时间')
-    patch.time = time
-  }
-  if (event.showTime !== undefined) patch.showTime = String(event.showTime || '').slice(0, 30)
-  if (event.duration !== undefined) patch.duration = String(event.duration || '120').slice(0, 8)
-  if (event.expectedCount !== undefined) patch.expectedCount = cleanCount(event.expectedCount)
-  if (event.location !== undefined) patch.location = cleanLocation(event.location)
-  if (event.signUpList !== undefined) patch.signUpList = cleanMemberList(event.signUpList)
-  if (event.askForLeaveList !== undefined) patch.askForLeaveList = cleanMemberList(event.askForLeaveList)
-
-  await activities.doc(id).update({ data: patch })
-  return ok(Object.assign({}, existing, patch))
+  return ok(result.saved)
 }
 
 async function removeAction(event, openid) {
   const id = String(event._id || '')
   if (!id) return fail('缺少活动 ID')
-  const existing = await getById(id)
-  if (!existing) return fail('活动不存在')
-  if (existing._openid !== openid) return fail('只有发布者可以删除活动')
-  await sendNotifications(existing, 'cancel', '', null)
-  await activities.doc(id).remove()
+  const result = await withActivityTransaction(id, function (existing) {
+    if (existing._openid !== openid) return fail('只有发布者可以删除活动')
+    const consume = consumeSubscription(existing, 'cancel', null)
+    const patch = consume ? consume.patch : null
+    return Object.assign({ remove: true, patch: patch, existing: existing, targets: consume ? consume.targets : [] })
+  })
+  if (!result) return fail('活动不存在')
+  if (result.ok === false) return result
+  await sendTargets(result.existing, 'cancel', '', result.targets)
   return ok({ _id: id })
 }
 
 async function memberAction(event, openid, targetField) {
   const id = String(event._id || '')
   if (!id) return fail('缺少活动 ID')
-  const existing = await getById(id)
-  if (!existing) return fail('活动不存在')
-  if (existing.time && existing.time <= Date.now()) return fail('活动已结束，不能报名或请假')
-
-  const otherField = targetField === 'signUpList' ? 'askForLeaveList' : 'signUpList'
-  const otherList = cleanMemberList(existing[otherField]).filter(function (m) {
-    return m.openid !== openid
-  })
-  const targetList = cleanMemberList(existing[targetField]).filter(function (m) {
-    return m.openid !== openid
-  })
   const content = String(event.content || '').trim().slice(0, 20)
   if (!content) return fail('请填写姓名')
-  targetList.push({ openid: openid, content: content, close: true })
 
-  const referred = Array.isArray(existing.referredOpenIds) ? existing.referredOpenIds : []
-  if (referred.indexOf(openid) === -1) referred.push(openid)
+  const result = await withActivityTransaction(id, function (existing) {
+    if (isActivityLocked(existing, Date.now())) return fail('活动已开始或结束，不能报名或请假')
+    const otherField = targetField === 'signUpList' ? 'askForLeaveList' : 'signUpList'
+    const otherList = cleanMemberList(existing[otherField]).filter(function (m) {
+      return m.openid !== openid
+    })
+    const targetList = cleanMemberList(existing[targetField]).filter(function (m) {
+      return m.openid !== openid
+    })
+    targetList.push({ openid: openid, content: content, close: true })
 
-  const patch = {
-    signUpList: targetField === 'signUpList' ? targetList : otherList,
-    askForLeaveList: targetField === 'askForLeaveList' ? targetList : otherList,
-    referredOpenIds: referred,
-    updateTime: Date.now()
+    const referred = Array.isArray(existing.referredOpenIds) ? existing.referredOpenIds.slice() : []
+    if (referred.indexOf(openid) === -1) referred.push(openid)
+
+    const patch = {
+      signUpList: targetField === 'signUpList' ? targetList : otherList,
+      askForLeaveList: targetField === 'askForLeaveList' ? targetList : otherList,
+      referredOpenIds: referred,
+      updateTime: Date.now()
+    }
+    const saved = Object.assign({}, existing, patch)
+    const consume = consumeSubscription(saved, 'progress', openid)
+    if (consume) Object.assign(patch, consume.patch)
+    return { patch: patch, saved: saved, targets: consume ? consume.targets : [] }
+  })
+  if (!result) return fail('活动不存在')
+  if (result.ok === false) return result
+  const saved = result.saved
+  // 请假视为未参与：不生成足迹快照，并从已有足迹中移除
+  if (targetField === 'signUpList') {
+    await upsertFootprint(openid, saved, '已报名', true)
+  } else {
+    await removeFootprint(openid, id)
   }
-  await activities.doc(id).update({ data: patch })
-  const saved = Object.assign({}, existing, patch)
-  await upsertFootprint(openid, saved, targetField === 'signUpList' ? '已报名' : '请假', true)
-  await sendNotifications(saved, 'progress', (targetField === 'signUpList' ? '报名' : '请假') + '：' + content, openid)
+  await sendTargets(saved, 'progress', (targetField === 'signUpList' ? '报名' : '请假') + '：' + content, result.targets)
   return ok(saved)
 }
 
+// 修改自己的名字：只改本人那一条的展示名，不改变报名/请假归属，也不影响他人条目
+async function renameAction(event, openid) {
+  const id = String(event._id || '')
+  const content = String(event.content || '').trim().slice(0, 20)
+  if (!id) return fail('缺少活动 ID')
+  if (!content) return fail('请填写姓名')
+
+  const result = await withActivityTransaction(id, function (existing) {
+    if (isActivityLocked(existing, Date.now())) return fail('活动已开始或结束，不能修改')
+    const signUpList = cleanMemberList(existing.signUpList)
+    const askForLeaveList = cleanMemberList(existing.askForLeaveList)
+    let found = false
+    ;[signUpList, askForLeaveList].forEach(function (list) {
+      for (let i = 0; i < list.length; i++) {
+        if (list[i].openid && list[i].openid === openid) {
+          list[i].content = content
+          found = true
+        }
+      }
+    })
+    if (!found) return fail('你还没有报名或请假')
+    const patch = {
+      signUpList: signUpList,
+      askForLeaveList: askForLeaveList,
+      updateTime: Date.now()
+    }
+    return { patch: patch, saved: Object.assign({}, existing, patch) }
+  })
+  if (!result) return fail('活动不存在')
+  if (result.ok === false) return result
+  return ok(result.saved)
+}
+
+// 移除成员：只删一条，权限为「本人退出」或「发布者管理」
+// 取消代填后同一 openid 在一个名单里只有一条；历史数据可能残留同 openid 多条或无 openid 条目，
+// 这两种情况都只删匹配到的第一条，避免误删其他条目
 async function removeMemberAction(event, openid) {
   const id = String(event._id || '')
   const targetOpenId = String(event.targetOpenId || '')
   const targetContent = String(event.targetContent || '').trim()
   if (!id || (!targetOpenId && !targetContent)) return fail('缺少活动 ID 或成员标识')
-  const existing = await getById(id)
-  if (!existing) return fail('活动不存在')
-  const isPublisher = existing._openid === openid
-  if (targetOpenId) {
-    if (!isPublisher && targetOpenId !== openid) return fail('只有发布者或本人可以移除该成员')
-  } else if (!isPublisher) {
-    // 历史导入记录没有 openid，只有发布者能按姓名移除
-    return fail('只有发布者可以移除该成员')
-  }
-  const signUpList = cleanMemberList(existing.signUpList).filter(function (m) {
-    return targetOpenId ? m.openid !== targetOpenId : m.content !== targetContent
+
+  const result = await withActivityTransaction(id, function (existing) {
+    if (isActivityLocked(existing, Date.now())) return fail('活动已开始或结束，不能移除成员')
+    const isPublisher = existing._openid === openid
+
+    function findTargetIndex(list) {
+      for (let i = 0; i < list.length; i++) {
+        const m = list[i]
+        if (targetOpenId) {
+          if (m.openid !== targetOpenId) continue
+          if (targetContent && m.content !== targetContent) continue
+          return i
+        }
+        // 历史导入记录没有 openid，只能按姓名匹配
+        if (!m.openid && m.content === targetContent) return i
+      }
+      return -1
+    }
+
+    const signUpList = cleanMemberList(existing.signUpList)
+    const askForLeaveList = cleanMemberList(existing.askForLeaveList)
+    const suIdx = findTargetIndex(signUpList)
+    const aflIdx = findTargetIndex(askForLeaveList)
+    const list = suIdx !== -1 ? signUpList : askForLeaveList
+    const idx = suIdx !== -1 ? suIdx : aflIdx
+    if (idx === -1) return fail('该成员已不在名单中')
+
+    const member = list[idx]
+    if (member.openid) {
+      if (!isPublisher && member.openid !== openid) return fail('只有发布者或本人可以移除该成员')
+    } else if (!isPublisher) {
+      return fail('只有发布者可以移除该成员')
+    }
+    const removedOpenId = member.openid
+    list.splice(idx, 1)
+
+    const patch = {
+      signUpList: signUpList,
+      askForLeaveList: askForLeaveList,
+      updateTime: Date.now()
+    }
+    return {
+      patch: patch,
+      saved: Object.assign({}, existing, patch),
+      removedOpenId: removedOpenId
+    }
   })
-  const askForLeaveList = cleanMemberList(existing.askForLeaveList).filter(function (m) {
-    return targetOpenId ? m.openid !== targetOpenId : m.content !== targetContent
-  })
-  const patch = {
-    signUpList: signUpList,
-    askForLeaveList: askForLeaveList,
-    updateTime: Date.now()
-  }
-  await activities.doc(id).update({ data: patch })
-  if (targetOpenId) await removeFootprint(targetOpenId, id)
-  return ok(Object.assign({}, existing, patch))
+  if (!result) return fail('活动不存在')
+  if (result.ok === false) return result
+  // 只有带身份的条目才有足迹快照；历史无 openid 条目不产生足迹
+  if (result.removedOpenId) await removeFootprint(result.removedOpenId, id)
+  return ok(result.saved)
 }
 
 // 清空当前用户创建的云端活动与自己的足迹；不改他人活动文档与他人足迹
@@ -490,27 +772,31 @@ async function footprintAction(openid) {
     all.push.apply(all, list)
     if (list.length < 100) break
   }
+  // 请假不再视为参与历史：兼容清理历史遗留的「请假」快照，统计与列表均不计入
+  const legacyLeave = all.filter(function (fp) { return fp.status === '请假' })
+  for (const fp of legacyLeave) {
+    try { await footprints.doc(fp._id).remove() } catch (e) {}
+  }
+  const valid = all.filter(function (fp) { return fp.status !== '请假' })
+
   const now = Date.now()
   const year = new Date(now).getFullYear()
   let totalJoined = 0
   let yearJoined = 0
-  let totalLeave = 0
   let hosted = 0
   const venues = {}
 
-  all.forEach(function (fp) {
+  valid.forEach(function (fp) {
     if (fp.hosted) hosted++
     if (!fp.counted) return
     if (fp.status === '已报名') {
       totalJoined++
       if (fp.time && new Date(fp.time).getFullYear() === year) yearJoined++
       if (fp.venue) venues[fp.venue] = true
-    } else if (fp.status === '请假') {
-      totalLeave++
     }
   })
 
-  const records = all.slice(0, 20).map(function (fp) {
+  const records = valid.slice(0, 20).map(function (fp) {
     return {
       _id: fp.activityId || fp._id,
       subject: fp.subject || '',
@@ -541,7 +827,7 @@ async function footprintAction(openid) {
   return ok({
     totalJoined: totalJoined,
     yearJoined: yearJoined,
-    totalLeave: totalLeave,
+    totalLeave: 0,
     venueCount: Object.keys(venues).length,
     hosted: hosted,
     published: published,
@@ -560,10 +846,9 @@ async function backfillFootprintsAction(openid) {
     if (!list.length) break
     for (const act of list) {
       const joined = cleanMemberList(act.signUpList).some(function (m) { return m.openid === openid })
-      const asked = cleanMemberList(act.askForLeaveList).some(function (m) { return m.openid === openid })
       const hosted = act._openid === openid
-      if (!joined && !asked && !hosted) continue
-      await upsertFootprint(openid, act, joined ? '已报名' : (asked ? '请假' : '我发起'), joined)
+      if (!joined && !hosted) continue
+      await upsertFootprint(openid, act, joined ? '已报名' : '我发起', joined)
       filled++
     }
     if (list.length < 100) break
@@ -575,8 +860,8 @@ exports.main = async (event, context) => {
   const wxContext = cloud.getWXContext()
   const openid = wxContext.OPENID
   const action = String(event.action || '')
-  // 单条活动按 id 公开可读（供转发邀请页）；列表与所有写操作必须有微信身份
-  if (action !== 'get' && !openid) return fail('无法获取用户身份')
+  // 所有操作（含邀请页按 id 读取）均需微信身份；邀请页返回脱敏后的活动视图
+  if (!openid) return fail('无法获取用户身份')
 
   try {
     switch (action) {
@@ -587,7 +872,9 @@ exports.main = async (event, context) => {
       case 'backfillFootprints':
         return await backfillFootprintsAction(openid)
       case 'get':
-        return await getAction(event)
+        return await getAction(event, openid)
+      case 'manage':
+        return await manageAction(event, openid)
       case 'subscribe':
         return await subscribeAction(event, openid)
       case 'create':
@@ -604,6 +891,8 @@ exports.main = async (event, context) => {
         return await memberAction(event, openid, 'askForLeaveList')
       case 'removeMember':
         return await removeMemberAction(event, openid)
+      case 'rename':
+        return await renameAction(event, openid)
       case 'myFootprint':
         return await footprintAction(openid)
       case 'clearMine':

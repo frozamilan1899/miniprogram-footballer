@@ -28,8 +28,7 @@ Page({
     note: '',
     signUpList: [],
     askForLeaveList: [],
-    myStatus: '',
-    myOpenId: ''
+    myStatus: ''
   },
 
   onLoad: function (options) {
@@ -41,16 +40,35 @@ Page({
     if (id) {
       this.data.activityId = id;
       this.loadCloud(id, !payload);
+      this.watchNetwork();
     } else if (!payload) {
       this.setData({ invalid: true });
     }
   },
 
   onShow: function () {
-    // 首次进入由 onLoad 拉取；从其他页面返回时刷新实时数据
-    if (this.didLoadCloud && this.data.activityId) {
-      this.loadCloud(this.data.activityId, false);
+    // 首次进入由 onLoad 拉取；首次失败后再次进入页面、或从其他页面返回时刷新实时数据
+    if (!this.data.activityId || this.cloudLoading) return;
+    this.loadCloud(this.data.activityId, false, false);
+  },
+
+  onUnload: function () {
+    if (this.networkHandler && typeof wx.offNetworkStatusChange === 'function') {
+      wx.offNetworkStatusChange(this.networkHandler);
     }
+    this.networkHandler = null;
+  },
+
+  // 首次拉取失败后，联网恢复时自动重试，兑现「联网后会自动加载实时名单」
+  watchNetwork: function () {
+    var that = this;
+    if (typeof wx.onNetworkStatusChange !== 'function') return;
+    this.networkHandler = function (res) {
+      if (!res || !res.isConnected) return;
+      if (that.didLoadCloud || that.cloudLoading || !that.data.activityId) return;
+      that.loadCloud(that.data.activityId, false, false);
+    };
+    wx.onNetworkStatusChange(this.networkHandler);
   },
 
   applySnapshot: function (payload) {
@@ -85,13 +103,28 @@ Page({
     });
   },
 
-  loadCloud: function (id, showLoading) {
+  // showLoading：是否展示加载态；queueIfBusy：已有请求在途时是否排队再刷新一次
+  loadCloud: function (id, showLoading, queueIfBusy) {
     var that = this;
+    if (this.cloudLoading) {
+      // 已有请求在途：onShow / 网络恢复直接跳过，避免与 onLoad 并发重复请求
+      if (queueIfBusy) this.cloudPending = true;
+      return;
+    }
+    this.cloudLoading = true;
     if (showLoading) that.setData({ loading: true });
+    var settle = function () {
+      that.cloudLoading = false;
+      if (that.cloudPending) {
+        that.cloudPending = false;
+        that.loadCloud(that.data.activityId || id, false, false);
+      }
+    };
     cloudActivities.get(id).then(function (activity) {
-      that.setData({ loading: false });
       that.didLoadCloud = true;
+      that.setData({ loading: false });
       that.applyCloud(activity);
+      settle();
     }).catch(function () {
       that.setData({ loading: false });
       // 有快照时保留快照展示；无快照时判定邀请失效
@@ -100,6 +133,7 @@ Page({
       } else {
         that.setData({ sourceText: '来自分享卡片快照' });
       }
+      settle();
     });
   },
 
@@ -116,12 +150,7 @@ Page({
     var percent = expected > 0
       ? Math.min(100, Math.round(signUpList.length / expected * 100))
       : 0;
-    var openid = app.globalData.cloudOpenId || '';
-    var myStatus = '';
-    if (openid) {
-      if (signUpList.some(function (m) { return m && m.openid === openid; })) myStatus = 'signUp';
-      else if (askForLeaveList.some(function (m) { return m && m.openid === openid; })) myStatus = 'askForLeave';
-    }
+    var myStatus = activity.myStatus || '';
     this.setData({
       invalid: false,
       activityId: activity._id || this.data.activityId,
@@ -145,8 +174,7 @@ Page({
       note: '',
       signUpList: signUpList,
       askForLeaveList: askForLeaveList,
-      myStatus: myStatus,
-      myOpenId: openid
+      myStatus: myStatus
     });
   },
 
@@ -183,7 +211,8 @@ Page({
         task.then(function () {
           wx.hideLoading();
           wx.showToast({ title: isSignUp ? '报名成功' : '请假成功', icon: 'success' });
-          that.loadCloud(that.data.activityId, false);
+          // 报名/请假后的刷新必须执行：若此刻有刷新在途，排队再刷一次
+          that.loadCloud(that.data.activityId, false, true);
         }).catch(function (err) {
           wx.hideLoading();
           wx.showToast({ title: (err && err.message) || '操作失败', icon: 'none' });

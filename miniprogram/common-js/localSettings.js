@@ -76,6 +76,15 @@ function clearAllLocalData() {
   });
 }
 
+// 与三态口径一致：开球时刻 + 时长已过才算「已结束」，进行中不算
+function isEndedActivity(activity, now) {
+  const start = Number(activity && activity.time) || 0;
+  if (!start) return false;
+  let duration = parseInt((activity && activity.duration) || 120, 10);
+  if (!Number.isFinite(duration) || duration <= 0) duration = 120;
+  return now >= start + duration * 60 * 1000;
+}
+
 function getActivityStats() {
   const activities = wx.getStorageSync('footballer_local_activities');
   const list = Array.isArray(activities) ? activities : [];
@@ -86,7 +95,7 @@ function getActivityStats() {
   list.forEach(function (activity) {
     signUps += Array.isArray(activity.signUpList) ? activity.signUpList.length : 0;
     leaves += Array.isArray(activity.askForLeaveList) ? activity.askForLeaveList.length : 0;
-    if (activity.time && activity.time < now) {
+    if (isEndedActivity(activity, now)) {
       expired += 1;
     }
   });
@@ -103,7 +112,7 @@ function clearExpiredActivities() {
   if (!Array.isArray(activities)) return 0;
   const now = Date.now();
   const remaining = activities.filter(function (activity) {
-    return !(activity.time && activity.time < now);
+    return !isEndedActivity(activity, now);
   });
   const removed = activities.length - remaining.length;
   if (removed > 0) {

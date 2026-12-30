@@ -6,8 +6,11 @@ const cloudUserSettings = require('../../common-js/cloudUserSettings.js');
 Page({
   syncAppGlobal: function () {
     if (!app || !app.globalData) return;
-    const openid = wx.getStorageSync('footballer_local_openid');
-    if (openid) app.globalData.openid = openid;
+    // 云端已登录时保持真实 OPENID，不被备份里的本地标识覆盖
+    if (!app.globalData.cloudOpenId) {
+      const openid = wx.getStorageSync('footballer_local_openid');
+      if (openid) app.globalData.openid = openid;
+    }
     app.globalData.avatarUrl = wx.getStorageSync('footballer_avatar_url') || app.globalData.defaultAvatarUrl;
   },
 

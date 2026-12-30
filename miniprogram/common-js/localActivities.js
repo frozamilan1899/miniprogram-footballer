@@ -3,8 +3,9 @@ const STORAGE_KEY = 'footballer_local_activities';
 
 function getLocalOpenId() {
   const app = getApp();
-  if (app && app.globalData && app.globalData.openid) {
-    return app.globalData.openid;
+  if (app && app.globalData) {
+    if (app.globalData.cloudOpenId) return app.globalData.cloudOpenId;
+    if (app.globalData.openid) return app.globalData.openid;
   }
   return wx.getStorageSync('footballer_local_openid') || '';
 }
