@@ -79,7 +79,7 @@ Page({
             }
             wx.showModal({
               title: '导入数据恢复',
-              content: '导入会覆盖当前本地数据与云端个人设置，并按云端恢复活动列表，确认恢复？',
+              content: '导入会覆盖当前本地数据与云端个人设置；备份中我发布的、云端已不存在的活动会重新上传，其余活动以云端为准，确认恢复？',
               confirmColor: '#FA5151',
               confirmText: '确认导入',
               success: function (confirmRes) {
@@ -89,29 +89,29 @@ Page({
                   wx.showToast({ title: '备注超过 20 字', icon: 'none' });
                   return;
                 }
+                // 先取出备份里的活动，再写本地：后续同步会以云端为准覆盖缓存
+                const backupActivities = Array.isArray(parsed.storage.footballer_local_activities)
+                  ? parsed.storage.footballer_local_activities : [];
                 const ok = localSettings.applyBackupData(parsed);
                 if (!ok) {
                   wx.showToast({ title: '导入失败', icon: 'none' });
                   return;
                 }
                 // 同步配置上云，避免进入「我的」页时被云端旧设置覆盖
-                const finish = function () {
+                const finish = function (restoredCount) {
                   that.syncAppGlobal();
-                  wx.showToast({ title: '数据已恢复', icon: 'success' });
+                  const extra = restoredCount > 0 ? '，已重新上传 ' + restoredCount + ' 场活动' : '';
+                  wx.showToast({ title: '数据已恢复' + extra, icon: 'success' });
                 };
                 const syncActivities = function () {
-                  if (!cloudActivities.isCloudReady()) return Promise.resolve();
-                  const cached = wx.getStorageSync('footballer_local_activities') || [];
-                  const hasLocalOnly = Array.isArray(cached) && cached.some(function (a) {
-                    return a && String(a._id || '').indexOf('local_act_') === 0;
-                  });
-                  // 离线活动上云并刷新缓存；云端活动以云端为准重新拉取
-                  const task = hasLocalOnly
-                    ? cloudActivities.importLocalActivities()
-                    : cloudActivities.syncToCache();
-                  return task.catch(function (err) {
-                    console.warn('restore activities failed:', err);
-                  });
+                  if (!cloudActivities.isCloudReady()) return Promise.resolve(0);
+                  // 云端已不存在的「我发布的」活动重新上云；云端仍存在的以云端为准
+                  return cloudActivities.restoreActivitiesFromBackup(backupActivities)
+                    .then(function (saved) { return (saved && saved.length) || 0; })
+                    .catch(function (err) {
+                      console.warn('restore activities failed:', err);
+                      return -1;
+                    });
                 };
                 if (cloudActivities.isCloudReady()) {
                   wx.showLoading({ title: '恢复中...' });
@@ -123,19 +123,19 @@ Page({
                     console.warn('sync restored settings to cloud failed:', err);
                     return false;
                   });
-                  const activitiesTask = syncActivities().then(function () { return true; }).catch(function () {
-                    return false;
-                  });
+                  const activitiesTask = syncActivities();
                   Promise.all([settingsTask, activitiesTask]).then(function (results) {
                     wx.hideLoading();
                     if (!results[0]) {
                       wx.showToast({ title: '配置同步失败', icon: 'none' });
+                    } else if (results[1] < 0) {
+                      wx.showToast({ title: '活动恢复失败，请重试', icon: 'none' });
                     } else {
-                      finish();
+                      finish(results[1]);
                     }
                   });
                 } else {
-                  finish();
+                  finish(0);
                 }
               }
             });

@@ -54,7 +54,7 @@
       <view class="form-card__title">活动场地</view>
       <view class="venue-tip {{activityInfo.location.name ? 'venue-tip--selected' : ''}}" bindtap="toLocationPage">
         <text class="venue-name" wx:if="{{activityInfo.location.name}}">{{activityInfo.location.name}}{{activityInfo.location.court ? ' · ' + activityInfo.location.court : ''}}</text>
-        <text class="venue-guide" wx:elif="{{!expired}}">点击选点或手动填写 ›</text>
+        <text class="venue-guide" wx:elif="{{!expired}}">点击选择常用位置 ›</text>
         <text class="venue-guide" wx:else>未设置场地</text>
         <text class="venue-change" wx:if="{{activityInfo.location.name && !expired}}">更换 ›</text>
       </view>

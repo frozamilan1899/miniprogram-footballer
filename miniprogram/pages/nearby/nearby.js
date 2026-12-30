@@ -188,6 +188,8 @@ Page({
         util.showToast('定位失败，已按常用位置估算距离');
       } else if (result.source === 'default') {
         util.showToast('定位失败且无常用位置，距离仅供参考');
+      } else if (result.source === 'fallback') {
+        util.showToast('定位不可用，已按上次位置筛选');
       }
       _this.loadNearbyActivities(0, true);
     });

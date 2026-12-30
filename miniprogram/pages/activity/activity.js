@@ -21,6 +21,13 @@ Page({
     hasMoreActivities: false,
     activeCount: 0,
     dataLoaded: false,
+    // 分页并发保护：同一时刻只允许一个请求在途，replace 请求可抢占旧请求
+    loading: false,
+    requestSeq: 0,
+    // 已从服务端消费掉的条数，作为下一页 skip（去重后列表长度可能小于它）
+    loadedCount: 0,
+    // 冷启动是否已做过一次全量缓存同步
+    fullSynced: false,
     avatarUrl: '',
     nameNote: '',
     swipeAction: ''
@@ -46,8 +53,13 @@ Page({
   onShow: function() {
     console.log("activity->onShow");
     var that = this;
-    // 只同步后拉一次第 1 页，避免两次同页请求乱序覆盖
+    // 列表本身按页从云端拉取，全量缓存同步只在冷启动做一次，避免每次进首页都全表扫描
+    if (this.data.fullSynced) {
+      that.onQuery(that);
+      return;
+    }
     cloudActivities.syncToCache().then(function () {
+      that.data.fullSynced = true;
       that.onQuery(that);
     }).catch(function (err) {
       console.warn('sync cloud activities failed:', err);
@@ -60,6 +72,7 @@ Page({
     var that = this;
     this.setData({ visibleCount: 20 });
     cloudActivities.syncToCache().then(function () {
+      that.data.fullSynced = true;
       that.onQuery(that);
       wx.stopPullDownRefresh();
     }).catch(function (err) {
@@ -100,9 +113,10 @@ Page({
       activities[i].progressColor = util.getProgressColor(activities[i].progressPercent);
       var ownerId = activities[i]._openid;
       var identity = app.globalData.cloudOpenId || app.globalData.openid;
-      activities[i].canSwipe = !ownerId
-        || String(ownerId).indexOf('local_') === 0
-        || ownerId === identity;
+      // 只有明确属于自己发布的活动才可左滑；缺少 _openid 的条目（脱敏视图）一律不给删除/复制入口
+      activities[i].canSwipe = !!ownerId && (
+        String(ownerId).indexOf('local_') === 0 || ownerId === identity
+      );
     }
     return activities;
   },
@@ -116,11 +130,28 @@ Page({
 
   loadActivitiesPage: function (skip, replace) {
     var that = this;
+    // 上拉加载期间忽略新的上拉请求，避免同一批数据被重复追加
+    if (!replace && that.data.loading) return Promise.resolve();
+    var seq = ++that.data.requestSeq;
+    that.data.loading = true;
     return cloudActivities.list({ skip: skip, limit: 20 }).then(function (res) {
+      // 已被更新的请求抢占：丢弃本次响应，避免旧页覆盖新页
+      if (seq !== that.data.requestSeq) return;
       var items = (res && res.items) || [];
       var merged = replace ? items : (that.data.activities || []).concat(items);
+      // 翻页期间排序可能因他人报名而变化，按 _id 去重避免同一活动重复出现
+      var seen = {};
+      merged = merged.filter(function (a) {
+        var id = a && a._id;
+        if (!id) return true;
+        if (seen[id]) return false;
+        seen[id] = true;
+        return true;
+      });
       var decorated = that.decorateActivities(merged);
       that.data.activities = decorated;
+      // skip 用「已从服务端消费掉的条数」，不能用去重后的列表长度
+      that.data.loadedCount = replace ? items.length : (that.data.loadedCount + items.length);
       that.setData({
         activities: decorated,
         visibleActivities: decorated,
@@ -129,10 +160,17 @@ Page({
         dataLoaded: true
       });
     }).catch(function (err) {
+      if (seq !== that.data.requestSeq) return;
       console.warn('load activities page failed:', err);
+      // 上拉失败时保留已加载列表，不整体回退缓存
+      if (!replace) {
+        that.setData({ hasMoreActivities: false });
+        return;
+      }
       var cached = that.decorateActivities(localActivities.getLocalActivities());
-      var shown = replace ? cached.slice(0, 20) : cached;
+      var shown = cached.slice(0, 20);
       that.data.activities = shown;
+      that.data.loadedCount = shown.length;
       that.setData({
         activities: shown,
         visibleActivities: shown,
@@ -140,12 +178,14 @@ Page({
         activeCount: shown.filter(function (a) { return !a.expired; }).length,
         dataLoaded: true
       });
+    }).then(function () {
+      if (seq === that.data.requestSeq) that.data.loading = false;
     });
   },
 
   onReachBottom: function () {
-    if (!this.data.hasMoreActivities) return;
-    this.loadActivitiesPage((this.data.activities || []).length, false);
+    if (!this.data.hasMoreActivities || this.data.loading) return;
+    this.loadActivitiesPage(this.data.loadedCount, false);
   },
 
   onCopyTap: function (e) {

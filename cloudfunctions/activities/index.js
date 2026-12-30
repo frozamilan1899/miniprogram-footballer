@@ -488,12 +488,77 @@ async function sendTargets(existing, kind, detail, targets) {
   }
 }
 
+// 新建活动的名单身份校验：与 update 路径口径一致，条目只能代表本人
+// 编辑页已取消代填，客户端只会提交自己那一条；这里防止构造请求写入他人报名
+function sanitizeMemberListsForCreate(rawSignUp, rawAskForLeave, openid) {
+  function pickSelf(list) {
+    const cleaned = cleanMemberList(list)
+    for (let i = 0; i < cleaned.length; i++) {
+      const m = cleaned[i]
+      if (m.openid && m.openid === openid && m.content) {
+        return [{ openid: openid, content: m.content, close: true }]
+      }
+    }
+    return []
+  }
+  const signUpList = pickSelf(rawSignUp)
+  const askForLeaveList = signUpList.length ? [] : pickSelf(rawAskForLeave)
+  return { signUpList: signUpList, askForLeaveList: askForLeaveList }
+}
+
+// 恢复 / 导入路径的名单清洗：备份恢复与本地活动上云是「把历史真实数据搬回云端」，
+// 名单里的他人 openid 必须原样保留，否则恢复出来的活动只剩一个空壳，备份失去意义。
+// 这里只做一致性收敛，不做身份裁剪：
+//   同一 openid 在同一活动最多一条；报名与请假互斥（同时出现保留报名）；丢弃空展示名。
+// 历史无 openid 的条目原样保留（发布者可管理），不补成发布者。
+function sanitizeMemberListsForRestore(rawSignUp, rawAskForLeave) {
+  function normalize(list) {
+    const seen = {}
+    const out = []
+    cleanMemberList(list).forEach(function (m) {
+      if (!m.content) return
+      if (m.openid) {
+        if (seen[m.openid]) return
+        seen[m.openid] = true
+      }
+      out.push({ openid: m.openid, content: m.content, close: m.close })
+    })
+    return out
+  }
+  const signUpList = normalize(rawSignUp)
+  const inSignUp = {}
+  signUpList.forEach(function (m) { if (m.openid) inSignUp[m.openid] = true })
+  const askForLeaveList = normalize(rawAskForLeave).filter(function (m) {
+    return !m.openid || !inSignUp[m.openid]
+  })
+  return { signUpList: signUpList, askForLeaveList: askForLeaveList }
+}
+
+// 恢复路径保留备份里真实的邀请关系，只保证去重且包含发布者本人
+function cleanReferredOpenIds(raw, openid) {
+  const out = []
+  function push(value) {
+    const id = String(value || '').trim()
+    if (!id || out.indexOf(id) !== -1) return
+    out.push(id)
+  }
+  if (Array.isArray(raw)) raw.forEach(push)
+  push(openid)
+  return out
+}
+
 const SUBJECT_MAX = 100
 
-function buildRecord(event, openid) {
+// restore 为 true 表示「恢复历史数据」：名单与邀请关系原样保留；
+// 否则按新建活动处理，名单只保留本人条目
+function buildRecord(event, openid, options) {
+  const restore = !!(options && options.restore)
   const subject = String(event.subject || '').trim()
   const time = cleanNumber(event.time, 0)
   if (!subject || subject.length > SUBJECT_MAX || !time) return null
+  const members = restore
+    ? sanitizeMemberListsForRestore(event.signUpList, event.askForLeaveList)
+    : sanitizeMemberListsForCreate(event.signUpList, event.askForLeaveList, openid)
   const record = {
     _openid: openid,
     subject: subject,
@@ -502,10 +567,10 @@ function buildRecord(event, openid) {
     duration: String(event.duration || '120').slice(0, 8),
     expectedCount: cleanCount(event.expectedCount),
     location: cleanLocation(event.location),
-    // 取消代填：名单条目只能代表本人，不再把缺失 openid 的历史条目补成发布者
-    signUpList: cleanMemberList(event.signUpList),
-    askForLeaveList: cleanMemberList(event.askForLeaveList),
-    referredOpenIds: [openid],
+    signUpList: members.signUpList,
+    askForLeaveList: members.askForLeaveList,
+    referredOpenIds: restore ? cleanReferredOpenIds(event.referredOpenIds, openid) : [openid],
+    // 订阅名单属于一次性授权，恢复时不还原，避免凭旧授权给用户发通知
     subscribedForProgress: [],
     subscribedForCancel: [],
     version: 1,
@@ -526,20 +591,46 @@ async function createAction(event, openid) {
   return ok(toWriteView(saved, openid))
 }
 
-// 批量导入本地活动：一次云函数调用写入多场，避免逐条调用的网络往返开销
+// 批量恢复 / 导入：一次云函数调用写入多场，避免逐条调用的网络往返开销。
+// 走恢复语义：名单里的他人报名原样保留；云端已存在同 _id 的活动跳过，绝不重复创建。
 async function importBatchAction(event, openid) {
   const items = Array.isArray(event.items) ? event.items.slice(0, 50) : []
   const created = []
+  const skipped = []
   for (const item of items) {
-    const record = buildRecord(item, openid)
+    const record = buildRecord(item, openid, { restore: true })
     if (!record) continue
-    const res = await activities.add({ data: record })
+    // 保留原云端 _id：他人在该活动下的足迹快照与分享链接才不会指向一个已消失的活动；
+    // 本地活动（local_act_）没有云端 ID，交给云端分配
+    const keepId = String(item._id || '').trim()
+    const useId = keepId && keepId.indexOf('local_act_') !== 0 ? keepId : ''
+    let res = null
+    if (useId) {
+      try {
+        res = await activities.add({ data: Object.assign({ _id: useId }, record) })
+      } catch (err) {
+        let exists = false
+        try {
+          exists = !!(await getById(useId))
+        } catch (e) {
+          exists = false
+        }
+        if (exists) {
+          skipped.push(useId)
+          continue
+        }
+        console.warn('restore with original id failed, fallback to new id:', useId, err && (err.errCode || err.message))
+        res = null
+      }
+    }
+    if (!res) res = await activities.add({ data: record })
     const saved = Object.assign({ _id: res._id }, record)
+    // 只写调用者自己的足迹快照；他人足迹属于他人数据，恢复时不由发布者代写
     const joined = cleanMemberList(saved.signUpList).some(function (m) { return m.openid === openid })
     await upsertFootprint(openid, saved, joined ? '已报名' : '我发起', joined)
     created.push(toWriteView(saved, openid))
   }
-  return ok({ created: created })
+  return ok({ created: created, skipped: skipped })
 }
 
 // 保存活动：非名单字段按表单应用，名单只接受增量 ops 并在云端最新名单上重放，绝不整份覆盖
@@ -764,6 +855,43 @@ async function removeMemberAction(event, openid) {
   return ok(toWriteView(result.saved, openid))
 }
 
+// 批量删除自己发布的活动（清理已结束活动用）：一次调用删多场，静默不发通知
+// 只删 _openid === openid 的活动，他人活动一律跳过；返回实际删除的 id 列表
+async function removeBatchAction(event, openid) {
+  const ids = Array.isArray(event.ids)
+    ? event.ids.map(function (id) { return String(id || '').trim() }).filter(Boolean).slice(0, 200)
+    : []
+  if (!ids.length) return fail('缺少活动 ID')
+
+  const removed = []
+  const failed = []
+  for (const id of ids) {
+    try {
+      const existing = await getById(id)
+      if (!existing) {
+        // 已被删除：视为已清理，前端无需再处理
+        removed.push(id)
+        continue
+      }
+      if (existing._openid !== openid) {
+        failed.push(id)
+        continue
+      }
+      await activities.doc(id).remove()
+      removed.push(id)
+      try {
+        await removeFootprint(openid, id)
+      } catch (err) {
+        console.warn('remove own footprint failed:', id, err && (err.errCode || err.message))
+      }
+    } catch (err) {
+      console.warn('remove activity failed:', id, err && (err.errCode || err.message))
+      failed.push(id)
+    }
+  }
+  return ok({ removed: removed, failed: failed })
+}
+
 // 清空当前用户创建的云端活动与自己的足迹；不改他人活动文档与他人足迹
 async function clearMineAction(openid) {
   let deleted = 0
@@ -916,6 +1044,8 @@ exports.main = async (event, context) => {
         return await updateAction(event, openid)
       case 'remove':
         return await removeAction(event, openid)
+      case 'removeBatch':
+        return await removeBatchAction(event, openid)
       case 'signUp':
         return await memberAction(event, openid, 'signUpList')
       case 'askForLeave':

@@ -4,11 +4,13 @@ const localSettings = require('../../common-js/localSettings.js');
 const cloudActivities = require('../../common-js/cloudActivities.js');
 const cloudUserSettings = require('../../common-js/cloudUserSettings.js');
 
-// 与首页一致：只有自己发布的活动才可清理
+// 与首页一致：只有明确属于自己发布的活动才可清理
+// 缺少 _openid 的条目（脱敏视图）无法确认归属，一律不计入、不删除
 function isOwnActivity(activity) {
   if (!activity) return false;
   const ownerId = activity._openid;
-  if (!ownerId || String(ownerId).indexOf('local_') === 0) return true;
+  if (!ownerId) return false;
+  if (String(ownerId).indexOf('local_') === 0) return true;
   return ownerId === (app.globalData.cloudOpenId || app.globalData.openid);
 }
 
@@ -69,29 +71,34 @@ Page({
       confirmColor: '#07C160',
       success: function (res) {
         if (!res.confirm) return;
+        const now = Date.now();
+        const cached = cloudActivities.readCache();
+        const ids = cached
+          .filter(function (a) { return isOwnActivity(a) && isExpired(a, now); })
+          .map(function (a) { return a._id; });
         if (cloudActivities.isCloudReady()) {
-          const now = Date.now();
-          const ids = cloudActivities.readCache()
-            .filter(function (a) { return isOwnActivity(a) && isExpired(a, now); })
-            .map(function (a) { return a._id; });
-          let chain = Promise.resolve(0);
-          ids.forEach(function (id) {
-            chain = chain.then(function (count) {
-              return cloudActivities.remove(id).then(function () { return count + 1; })
-                .catch(function () { return count; });
+          wx.showLoading({ title: '清理中...' });
+          // 一次云调用批量删除，避免 N 场 N 次往返
+          cloudActivities.removeBatch(ids).then(function (result) {
+            const removed = (result && result.removed) || [];
+            const failed = (result && result.failed) || [];
+            // 删除已成功，缓存刷新失败不应再报「清理失败」：以服务端返回的删除结果为准
+            return cloudActivities.syncToCache().catch(function (err) {
+              console.warn('sync after clear expired failed:', err);
+            }).then(function () {
+              wx.hideLoading();
+              that.refreshStats();
+              const tip = failed.length
+                ? '已清理 ' + removed.length + ' 场，' + failed.length + ' 场失败'
+                : '已清理 ' + removed.length + ' 场';
+              wx.showToast({ title: tip, icon: failed.length ? 'none' : 'success' });
             });
-          });
-          chain.then(function (removed) {
-            return cloudActivities.syncToCache().then(function () { return removed; });
-          }).then(function (removed) {
-            that.refreshStats();
-            wx.showToast({ title: '已清理 ' + removed + ' 场', icon: 'success' });
-          }).catch(function () {
-            wx.showToast({ title: '清理失败', icon: 'none' });
+          }).catch(function (err) {
+            wx.hideLoading();
+            console.warn('clear expired failed:', err);
+            wx.showToast({ title: '清理失败，请重试', icon: 'none' });
           });
         } else {
-          const now = Date.now();
-          const cached = cloudActivities.readCache();
           const remaining = cached.filter(function (a) {
             return !(isOwnActivity(a) && isExpired(a, now));
           });

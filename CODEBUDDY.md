@@ -6,7 +6,7 @@
 
 ## 技术栈与目录
 - 原生小程序（无 Taro / uni-app），云开发 + 云数据库
-- `miniprogram/`：主程序；`pages/` 6 个页面 + `match`（未注册）；`common-js/util.js`；`common-style/`；`images/`
+- `miniprogram/`：主程序；`pages/` 12 个页面（空壳 `match` 已删除）；`common-js/util.js`；`common-style/`；`images/`
 - `cloudfunctions/`：3 个现役云函数 `login`、`activities`、`userSettings`（旧通知相关 4 个已删除）
 - UI 组件：Vant Weapp 1.3.0，已构建在 `miniprogram/miniprogram_npm/@vant/weapp/`，页面直接按相对路径 `import`，**不要**随意删除或重建该目录
 - 根目录 `package.json` 仅用于依赖声明；根 `node_modules` 已移出项目并加入 `.gitignore`，不要恢复
@@ -38,7 +38,7 @@
   - 报名/请假：保留入口与 `signUpList`/`askForLeaveList` 字段，语义改为「本地参与名单 / 请假名单」，手写姓名、不挂 openid，为未来接云保留字段兼容
   - 「附近」tab：保留三 tab 结构，展示他人创建的活动（排除自己发布的，过去 3 天内及未来），距离/时间在云端筛选并按 20 条远端分页，不写入共享缓存
   - 删除：只保留「删除本地活动」，二次确认后从 `footballer_local_activities` 移除，移除「删除他人活动/仅删自己报名」分支
-  - tabBar 与页面文件暂不调整，空壳文件（`match`、`calDate.wxs` 等）清理留到最后阶段
+  - tabBar 与页面文件暂不调整，其余空壳文件（`calDate.wxs` 等）清理留到最后阶段
 - 输入与展示约定：活动主题用可换行文本框、最多 100 字；首页/附近/邀请页/足迹列表/分享标题统一展示前 20 字并以 … 截断；分享标题格式为「时间 · 地点｜主题」，不加「咱们球场见」前缀；名称备注超过 20 字提示拦截、不静默截断；个人设置云端读写串行排队，避免旧值覆盖新值；场地可选 `location.court`（球场细分，最多 20 字），只在常用位置维护（地图选点后展开表单补填），编辑页不再显示细分输入行；常用位置的新增/删除一律「云端保存成功后再落本地」（`cloudUserSettings.saveField` 内部写本地缓存），云端失败时本地保持不变并提示重试，避免未上云的本地改动被下次 `syncFromCloud` 覆盖；展示为「主场地 · 细分」，导航与分享标题带细分，足迹统计仍按 `location.name` 归并
 - 附近页边界：「附近」卡片仅展示他人活动摘要，不提供点击进入详情或在线报名入口，避免社交互动带来的内容风险与隐私问题；附近只展示同城活动，云函数 `nearby` 服务端硬上限 50km（前端「所有距离」文案不变，仍可选 1/5/10km），更远的活动一律不返回；`nearby` 按当前卡片展示所需字段投影（含 `showTime`、`signUpCount`），不下发名单与身份数据，以后附近页做复杂再相应扩展；首次进入用 `locationReady` 门控，定位完成前不发列表请求，并以 `requestSeq` 丢弃过期响应，防止旧坐标结果覆盖真实定位结果；时间口径为「只看未来」——云函数 `nearby` 只查 `time >= now`，已开球（进行中 / 已结束）的活动一律不返回，前端「所有时间 / 三天 / 一周 / 半个月以内」是未来 N 天的上界；首页 `onShow` 只在 `syncToCache` 后拉一次第 1 页
 - 已实现（2.0.2.5 / 2.0.2.6）：#11 常用场地细分「几号球场」（`location.court` 贯穿常用位置、编辑页、邀请页、首页/附近、分享载荷与 `activities`/`userSettings` 两个云函数的 cleanLocation）；#5 活动复制（仅自己发布的活动可左滑，「复制」在「删除」左侧，卡片分割线下方左侧保留管理/查看/回顾入口、右下角「左滑复制｜删除」提示；复制带出主题/时长/人数/场地进入新建态，清空时间与名单，不自动带出上一场配置）；已移除足迹海报生成与相册保存功能
@@ -48,5 +48,19 @@
 - 进行中只读：云函数 `isActivityLocked` 与前端 `getActivityStatus` 口径一致，开球时刻起（`now >= time`）一律拒绝报名、请假、订阅、编辑、改名与移除成员；`time + duration * 60000` 用于区分「进行中」与「已结束」
 - 足迹口径：只统计报名参与，「请假」视为未参与（请假不写足迹快照，从报名改为请假会移除已有快照；回填跳过仅请假活动；`footprintAction` 兼容清理历史遗留的「请假」快照；`updateAction` 的 `memberOps` 增删报名也会按差异补写/删除对应 openid 的足迹快照，失败只记日志不影响保存）。收到请假人次仍在「我的球局」统计卡片单独展示
 - 邀请页读取边界：`activities.get` 也需微信身份，按 id 返回脱敏视图——活动公开信息 + 名单姓名与 `mine` 本人标记 + 服务端算好的 `myStatus`/`isPublisher`，不下发任何 `openid`、`_openid`、`referredOpenIds` 与订阅名单；分享链接即凭证，打开者仍可见分享页全部展示内容。编辑页发布者另走 `activities.manage` 读取含名单 openid 与 `version` 的完整文档，非发布者回退 `get` 只读视图。邀请页拉取失败后保留分享快照并可自动重试：`onShow` 在无在途请求时刷新（首次失败后再进入/返回即重试），并用 `wx.onNetworkStatusChange` 在联网恢复且尚未加载成功时自动重试（`onUnload` 取消监听）；`loadCloud` 以 `cloudLoading` 避免并发重复请求，报名/请假成功后的刷新在忙时排队一次（`cloudPending`）。**写操作返回值同样脱敏**：`signUp`/`askForLeave`/`rename`/`removeMember`/`update`/`create`/`importBatch` 一律返回 `toWriteView`——非发布者与邀请页同款脱敏视图（名单只有姓名与 `mine`，无 `openid`/`referredOpenIds`/订阅名单）；发布者本就可通过 `manage` 读完整文档，故额外回传 `_openid`、`version` 与完整名单，保证保存后仍能继续管理成员。`subscribe` 只返回活动 id，不回传订阅名单；`cloudActivities.refreshOne` 写入本地缓存时合并保留已有的 `_openid`/`version`，避免权限判断与版本号被抹掉。编辑页打开已有活动时**始终优先读云端**（发布者 `manage`，其他人 `get`，云端明确「活动不存在」时不回退缓存），本地缓存仅在云端不可用时做只读兜底；`manage` 失败回退的脱敏视图用 `maskedView` 标记，此时发布者不能移除他人成员（前端不渲染他人 `×` 并提示联网后重试）
+- 场地坐标保护（2.0.2.6）：编辑页新增 `locationChosen` 标记——用户从常用位置选定场地、打开已保存活动、或从首页复制草稿时置为 true，此后异步返回的 `resolveCurrentCoordinate` 结果**不再覆盖** `activityInfo.location`（否则场地名对、坐标被用户当前 GPS 顶掉，附近距离与导航全错）；`currentLocation` 与 `activityInfo.location` 不再共用同一对象引用
+- 首页分页并发保护（2.0.2.6）：`loadActivitiesPage` 加 `loading` 在途标记（`onReachBottom` 在途时直接返回，避免同一批 20 条被追加两次）与 `requestSeq`（`onQuery`/下拉刷新可抢占旧请求，过期响应丢弃，避免已加载的第 2/3 页被清掉）；翻页结果按 `_id` 去重；下一页 `skip` 用 `loadedCount`（已从服务端消费掉的条数）而不是去重后的列表长度；上拉失败保留已加载列表，不再整体回退缓存
+- 归属判定保守化（2.0.2.6）：首页 `canSwipe`、清理页 `isOwnActivity`、编辑页缓存兜底的 `publisher` 都要求**必须存在 `_openid`** 且匹配当前身份；缺少 `_openid` 的脱敏条目不再被当成「我发布的」。`cloudActivities.refreshOne` 在缓存无该活动且返回的是脱敏视图（无 `_openid`）时不再新增，避免半份文档污染离线缓存与统计
+- 备份恢复（2.0.2.6）：`dataManage.importBackup` 改为调用 `cloudActivities.restoreActivitiesFromBackup`——先 `syncToCache` 拉云端权威列表，备份里**我发布的**且云端已不存在的活动（含从未上云的 `local_act_` 与被删除的云端活动）重新上云，**名单里的他人报名原样保留**（见「写入路径的两条语义」）；云端仍存在的以云端为准，他人活动一律不重建；确认弹窗文案同步改为「备份中我发布的、云端已不存在的活动会重新上传」
+- 名单身份校验覆盖创建路径（2.0.2.6）：**新建活动**（`create`）经 `sanitizeMemberListsForCreate` 只保留本人条目，他人 openid 与历史无身份条目一律不写入，且报名/请假互斥（同时出现保留报名），与 `update` 路径口径一致
+- 写入路径的两条语义（2.0.2.6，重要）：**「取消代填」是产品交互约束，不是数据脱敏要求**。「新建活动」走 `create` 只保留本人条目（防御构造请求）；「备份恢复 / 本地活动首次上云」走 `importBatch`，语义是**把历史真实数据原样搬回云端**，必须保留名单里的他人 openid 与历史邀请关系，否则恢复出来的活动只剩空壳、备份失去意义。实现：`buildRecord(event, openid, { restore })` 按 `restore` 分流，`importBatch` 固定传 `restore: true` → `sanitizeMemberListsForRestore` 只做一致性收敛（同一 openid 同一活动最多一条、报名/请假互斥保留报名、丢弃空展示名、历史无 openid 条目原样保留），**不做身份裁剪**；`referredOpenIds` 经 `cleanReferredOpenIds` 保留备份原值并确保含发布者。恢复时**保留原云端 `_id`**（`local_act_` 前缀除外，交给云端分配），这样他人的足迹快照与既有分享链接仍指向同一场活动；云端已存在同 `_id` 则跳过（返回 `skipped`），绝不重复创建。**订阅名单不还原**（一次性授权，避免凭旧授权发通知）；**不代写他人足迹快照**（他人数据不由发布者代写）
+- 备份完整性依赖缓存身份（2.0.2.6）：备份导出的是本地缓存，而写操作返回的是脱敏视图，因此 `cloudActivities.refreshOne` 合并时除保留 `_openid`/`version` 外，还需用 `keepMemberIdentity` 把脱敏名单（只有 `content` + `mine`）按展示名从旧缓存**回填他人 openid**（本人条目优先匹配；缓存里没有的名字保持无身份，不臆造）。否则一次报名就会把缓存里整份名单的身份抹掉，备份文件本身就缺身份，恢复自然丢他人报名
+- 批量删除（2.0.2.6）：新增 `activities.removeBatch` action（一次调用删多场，只删 `_openid === openid` 的活动、静默不发通知、顺带清自己的足迹快照，返回 `{ removed, failed }`），「清理已结束活动」由 N 次云调用改为一次；删除成功后即使 `syncToCache` 失败也按服务端返回的删除数提示成功，不再误报「清理失败」
+- 备注回写（2.0.2.6）：`note.js` 的保存与删除都通过 `notifyPreviousPage` 回写来源页（`mine` / `editActivity`），编辑页删除备注后「+ 我报名」不再使用已删除的旧名字
+- 展示口径（2.0.2.6）：首页/附近页计数文案改为「已加载 X 场」（原「共 X 场」只是当前已加载条数）；「近期足迹」与足迹列表页标注「最多 20 条」；编辑页场地引导文案去掉已移除的「手动填写」
 - 2.0.3.0 待办：① 上线后看后台是否开放流量主（个人主体累计 100 UV 即可开通）与「喜欢开发者」赞赏（0 抽成），再代码接入 Banner；② #1 报名截止时间（用户待定是否做）
+- 已记录但本轮不改（2.0.2.6 审查遗留）：
+  - 邀请页云端明确返回「活动不存在」时仍保留分享快照展示，用户可能白跑一趟（应区分「活动不存在」与「网络失败」）
+  - 邀请页报名/请假不写名称备注、不订阅通知，与编辑页（备注名 + 订阅入口）不一致
+  - 编辑页保存 / 报名 / 移除成员后 `refreshListPage` 会把首页重置回第 1 页，列表滚动位置丢失
 - 回复使用简体中文

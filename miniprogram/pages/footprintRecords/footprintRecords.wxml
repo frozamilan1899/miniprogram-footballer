@@ -2,7 +2,7 @@
   <view class="page-body">
     <view wx:if="{{records.length}}" class="list-header">
       <text class="list-header__title">活动记录</text>
-      <text class="list-header__count">共 {{records.length}} 条 · 按日期倒序</text>
+      <text class="list-header__count">近 {{records.length}} 条 · 最多显示 20 条</text>
     </view>
 
     <view wx:if="{{records.length}}" class="record-card">

@@ -108,6 +108,21 @@ function remove(id) {
   });
 }
 
+// 批量删除自己发布的活动（清理已结束活动用）：一次云调用删多场，返回 { removed, failed }
+function removeBatch(ids) {
+  const list = Array.isArray(ids) ? ids.filter(Boolean) : [];
+  if (!list.length) return Promise.resolve({ removed: [], failed: [] });
+  return call('removeBatch', { ids: list }).then(function (res) {
+    const removed = (res && res.removed) || [];
+    if (removed.length) {
+      const removedMap = {};
+      removed.forEach(function (id) { removedMap[id] = true; });
+      writeCache(readCache().filter(function (item) { return !removedMap[item._id]; }));
+    }
+    return { removed: removed, failed: (res && res.failed) || [] };
+  });
+}
+
 function signUp(id, content) {
   return call('signUp', { _id: id, content: content }).then(function (saved) {
     refreshOne(saved);
@@ -141,8 +156,9 @@ function rename(id, content) {
   });
 }
 
-// 写操作返回的是脱敏视图（非发布者不含 _openid / version），合并缓存中已有的同名字段，
-// 避免把权限判断与版本号从缓存里抹掉
+// 写操作返回的是脱敏视图（非发布者不含 _openid / version，名单不含他人 openid），
+// 合并缓存中已有的同名字段，避免把权限判断、版本号与名单身份从缓存里抹掉。
+// 缓存是备份导出的数据源，抹掉他人 openid 会让备份恢复不出原始名单。
 function refreshOne(saved) {
   if (!saved || !saved._id) return;
   const cache = readCache();
@@ -152,47 +168,94 @@ function refreshOne(saved) {
     const merged = Object.assign({}, old, saved);
     if (!saved._openid && old._openid) merged._openid = old._openid;
     if (saved.version === undefined && old.version !== undefined) merged.version = old.version;
+    if (Array.isArray(saved.signUpList)) {
+      merged.signUpList = keepMemberIdentity(old.signUpList, saved.signUpList);
+    }
+    if (Array.isArray(saved.askForLeaveList)) {
+      merged.askForLeaveList = keepMemberIdentity(old.askForLeaveList, saved.askForLeaveList);
+    }
     cache[index] = merged;
   } else {
+    // 缓存里没有该活动且返回的是脱敏视图（无 _openid）时不新增：
+    // 半份文档会污染离线缓存与「我发布的」统计，等下次 syncToCache 拉权威数据
+    if (!saved._openid) return;
     cache.unshift(saved);
   }
   writeCache(cache);
+}
+
+// 脱敏名单回填身份：新视图只给展示名与 mine 标记，按展示名从旧缓存里找回 openid，
+// 找回时优先匹配本人条目；找不到的保持无身份（与历史无名条目一致，发布者可管理）
+function keepMemberIdentity(oldList, newList) {
+  const old = Array.isArray(oldList) ? oldList : [];
+  return newList.map(function (m) {
+    if (!m || m.openid) return m;
+    const content = String(m.content || '');
+    let matched = null;
+    for (let i = 0; i < old.length; i++) {
+      const o = old[i];
+      if (!o || !o.openid || String(o.content || '') !== content) continue;
+      if (m.mine) {
+        matched = o;
+        break;
+      }
+      if (!matched) matched = o;
+    }
+    return matched ? Object.assign({}, m, { openid: matched.openid }) : m;
+  });
 }
 
 function importBatch(items) {
   return call('importBatch', { items: items });
 }
 
-// 把尚未上云的本地活动分批导入云端（每批 30 条），并刷新缓存为云端正式 ID
-function importLocalActivities() {
-  const locals = readCache();
-  const pending = locals.filter(function (item) {
-    return item && String(item._id || '').indexOf('local_act_') === 0;
-  });
-  // 归一化尚未上云的本地活动身份字段，避免备份恢复后残留 local_ 标识
+// 归一化待上云活动的身份字段：本地标识（local_ 前缀或本地兜底 openid）统一换成真实云身份，
+// 否则云端按真实 OPENID 校验名单时会把本人条目判成他人而丢弃。
+// 他人 openid 与历史邀请关系原样保留：这是恢复历史数据，不是代填。
+function normalizePendingIdentity(items) {
   const app = getApp();
   const identity = (app && app.globalData && app.globalData.cloudOpenId) || '';
-  if (identity) {
-    let changed = false;
-    pending.forEach(function (item) {
-      if (item._openid !== identity) {
-        item._openid = identity;
-        changed = true;
-      }
-      if (Array.isArray(item.referredOpenIds) && item.referredOpenIds.indexOf(identity) === -1) {
-        item.referredOpenIds = [identity];
-        changed = true;
-      }
-    });
-    if (changed) writeCache(locals);
+  if (!identity || !Array.isArray(items)) return items;
+  let localId = '';
+  try { localId = wx.getStorageSync('footballer_local_openid') || ''; } catch (e) {}
+  function mapId(value) {
+    const oid = String(value || '');
+    if (!oid) return '';
+    return (oid.indexOf('local_') === 0 || (!!localId && oid === localId)) ? identity : oid;
   }
+  return items.map(function (item) {
+    if (!item) return item;
+    const next = Object.assign({}, item);
+    next._openid = identity;
+    const referred = (Array.isArray(item.referredOpenIds) ? item.referredOpenIds : [])
+      .map(mapId)
+      .filter(Boolean);
+    if (referred.indexOf(identity) === -1) referred.push(identity);
+    next.referredOpenIds = referred;
+    ['signUpList', 'askForLeaveList'].forEach(function (key) {
+      if (!Array.isArray(next[key])) return;
+      next[key] = next[key].map(function (m) {
+        if (!m) return m;
+        const oid = mapId(m.openid);
+        return oid === String(m.openid || '') ? m : Object.assign({}, m, { openid: oid });
+      });
+    });
+    return next;
+  });
+}
+
+// 分批把待上云活动写入云端（每批 30 条），并从缓存里替换掉旧的本地 ID
+function importPending(pending) {
+  const list = normalizePendingIdentity(pending);
   const BATCH_SIZE = 30;
   let chain = Promise.resolve();
-  for (let i = 0; i < pending.length; i += BATCH_SIZE) {
-    const batch = pending.slice(i, i + BATCH_SIZE);
+  for (let i = 0; i < list.length; i += BATCH_SIZE) {
+    const batch = list.slice(i, i + BATCH_SIZE);
     chain = chain.then(function () {
       const payloads = batch.map(function (item) {
         return {
+          // 带原云端 _id 恢复：他人足迹快照与分享链接仍指向同一场活动；云端已存在则跳过不重复创建
+          _id: item._id,
           subject: item.subject,
           time: item.time,
           showTime: item.showTime,
@@ -200,13 +263,14 @@ function importLocalActivities() {
           expectedCount: item.expectedCount || 0,
           location: item.location || {},
           signUpList: item.signUpList || [],
-          askForLeaveList: item.askForLeaveList || []
+          askForLeaveList: item.askForLeaveList || [],
+          referredOpenIds: item.referredOpenIds || []
         };
       });
       return importBatch(payloads).then(function (res) {
         const saved = (res && res.created) || [];
         const oldIds = {};
-        batch.forEach(function (b) { oldIds[b._id] = true; });
+        batch.forEach(function (b) { if (b && b._id) oldIds[b._id] = true; });
         // 每批成功后一次性替换缓存，避免中途失败时重复上云
         const cache = readCache().filter(function (c) { return !oldIds[c._id]; });
         saved.forEach(function (s) { cache.unshift(s); });
@@ -215,8 +279,48 @@ function importLocalActivities() {
       });
     });
   }
-  return chain.then(function () {
+  return chain;
+}
+
+// 把尚未上云的本地活动分批导入云端（每批 30 条），并刷新缓存为云端正式 ID
+function importLocalActivities() {
+  const locals = readCache();
+  const pending = locals.filter(function (item) {
+    return item && String(item._id || '').indexOf('local_act_') === 0;
+  });
+  if (!pending.length) return syncToCache();
+  return importPending(pending).then(function () {
     return syncToCache();
+  });
+}
+
+// 备份恢复：备份里云端已不存在的「我发布的」活动重新上云；
+// 云端仍存在的活动以云端为准不覆盖，他人活动一律不重建（避免变成我发布的副本）。返回重新上云的活动列表
+function restoreActivitiesFromBackup(backupActivities) {
+  const backup = Array.isArray(backupActivities) ? backupActivities : [];
+  const app = getApp();
+  const identity = (app && app.globalData && app.globalData.cloudOpenId) || '';
+  let localId = '';
+  try { localId = wx.getStorageSync('footballer_local_openid') || ''; } catch (e) {}
+  function isMine(item) {
+    const owner = String((item && item._openid) || '');
+    if (!owner) return true;
+    if (owner.indexOf('local_') === 0) return true;
+    if (localId && owner === localId) return true;
+    return !!identity && owner === identity;
+  }
+  return syncToCache().then(function () {
+    const cloudIds = {};
+    readCache().forEach(function (c) { if (c && c._id) cloudIds[c._id] = true; });
+    const pending = backup.filter(function (item) {
+      if (!item || !item.subject || !item.time) return false;
+      if (item._id && cloudIds[item._id]) return false;
+      return isMine(item);
+    });
+    if (!pending.length) return [];
+    return importPending(pending);
+  }).then(function (saved) {
+    return syncToCache().then(function () { return saved; });
   });
 }
 
@@ -246,11 +350,13 @@ module.exports = {
   create: create,
   update: update,
   remove: remove,
+  removeBatch: removeBatch,
   signUp: signUp,
   askForLeave: askForLeave,
   removeMember: removeMember,
   rename: rename,
   clearMine: clearMine,
   importLocalActivities: importLocalActivities,
+  restoreActivitiesFromBackup: restoreActivitiesFromBackup,
   isCloudReady: isCloudReady
 };

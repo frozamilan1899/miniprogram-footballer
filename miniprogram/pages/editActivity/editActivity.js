@@ -37,6 +37,8 @@ Page({
     publishNewActivity: true,
     submitButtonText: '发布活动',
     pendingLocationFromPicker: false,
+    // 用户已明确选定场地（常用位置选点 / 已保存活动）后，异步定位结果不得再覆盖场地坐标
+    locationChosen: false,
     publisher: true,
     subjectDisabled: false,
     timeDisabled: false,
@@ -150,11 +152,13 @@ Page({
     this.data.showTimePickerFlag = false;
     this.data.showDurationPickerFlag = false;
     this.data.pendingLocationFromPicker = false;
+    this.data.locationChosen = false;
   },
 
   // 新建活动：应用发布偏好（默认时长、默认参与人数）并获取当前位置
   applyPreferences: function () {
     this.data.publishNewActivity = true;
+    this.data.locationChosen = false;
     var prefs = localSettings.getPreferences();
     var defaultDuration = prefs.defaultDuration || '120';
     var defaultExpectedCount = Number(prefs.defaultExpectedCount) || 0;
@@ -206,6 +210,8 @@ Page({
     this.data.timeDisabled = false;
     this.data.locationDisabled = false;
     this.data.pendingLocationFromPicker = false;
+    // 复制草稿自带场地：视为用户已选定场地，异步定位不得覆盖
+    this.data.locationChosen = !!location.name;
     var markers = this.createMarkers(location);
     this.data.markers = markers;
     var durationIndex = this.data.durationColumns.indexOf(activityInfo.duration);
@@ -409,7 +415,8 @@ Page({
       if (this.data.activityId == cachedActivity._id) {
         this.data.activityInfo = cachedActivity;
         var ownerId = cachedActivity._openid;
-        this.data.publisher = !ownerId || ownerId === this.getCurrentIdentity(ownerId);
+        // 缓存缺少 _openid 时无法确认归属：按只读处理，不给发布者权限
+        this.data.publisher = !!ownerId && ownerId === this.getCurrentIdentity(ownerId);
         this.data.maskedView = false;
         this.initMemberSnapshot(cachedActivity);
         this.checkActivityExpired(this);
@@ -484,7 +491,9 @@ Page({
 
   queryAndSetLoacation: function(_this) {
     // 获取并设置活动位置信息
-    _this.data.currentLocation = _this.data.activityInfo.location;
+    // 已保存活动自带权威场地：标记为「用户已选定」，并与 currentLocation 断开引用，避免互相污染
+    _this.data.currentLocation = Object.assign({}, _this.data.activityInfo.location);
+    _this.data.locationChosen = true;
     var markers = _this.createMarkers(_this.data.activityInfo.location);
     _this.data.markers = markers;
     console.log(_this.data.activityInfo);
@@ -492,6 +501,7 @@ Page({
     var expected = _this.data.activityInfo.expectedCount;
     _this.setData({
       activityInfo: _this.data.activityInfo,
+      currentLocation: _this.data.currentLocation,
       markers: _this.data.markers,
       expectedCountInput: (expected > 0) ? String(expected) : ''
     });
@@ -844,11 +854,10 @@ Page({
 
   removeNoneElements: function(array) {
     if (!Array.isArray(array)) return;
-    array.forEach(function (item, index, arr) {
-      if (item == null) {
-        arr.splice(index, 1);
-      }
-    });
+    // 原位过滤：forEach 中 splice 会跳过后一个相邻的 null
+    var kept = array.filter(function (item) { return item != null; });
+    array.length = 0;
+    Array.prototype.push.apply(array, kept);
   },
 
   refreshListPage: function () {
@@ -895,23 +904,33 @@ Page({
   getCurrentLocation: function(e) {
     var that = this;
     userLocation.resolveCurrentCoordinate().then(function (result) {
-      that.data.currentLocation.longitude = result.coordinate.longitude;
-      that.data.currentLocation.latitude = result.coordinate.latitude;
-      var activityInfo = that.data.activityInfo;
-      // 新建活动：开启「跟随常用位置」时带出首个常用位置
+      // 用户已明确选定场地后，迟到的定位结果不能再覆盖场地坐标（否则场地名对、坐标变成用户脚下）
+      if (that.data.locationChosen) return;
       var preferredLocation = that.data.publishNewActivity
         ? localSettings.getDefaultVenueLocation() : null;
-      activityInfo.location = preferredLocation
+      var nextLocation = preferredLocation
         ? Object.assign({}, preferredLocation, {
           court: String(preferredLocation.court || '').trim().slice(0, 20)
         })
-        : that.data.currentLocation;
+        : {
+          longitude: result.coordinate.longitude,
+          latitude: result.coordinate.latitude,
+          name: '',
+          court: '',
+          address: ''
+        };
+      if (preferredLocation) that.data.locationChosen = true;
+      // 不与 currentLocation 共用同一对象引用，避免后续任一方修改互相污染
+      that.data.currentLocation = Object.assign({}, nextLocation);
+      var activityInfo = that.data.activityInfo;
+      activityInfo.location = Object.assign({}, nextLocation);
       that.data.activityInfo = activityInfo;
-      var markers = that.createMarkers(that.data.activityInfo.location);
+      var markers = that.createMarkers(activityInfo.location);
       that.data.markers = markers;
       that.deleteNoneElementsInArray(that);
       that.setData({
         activityInfo: activityInfo,
+        currentLocation: that.data.currentLocation,
         markers: that.data.markers
       });
     });
@@ -924,19 +943,25 @@ Page({
 
   setLocation: function(_this, location) {
     console.log(location);
-    _this.data.currentLocation.longitude = location.longitude;
-    _this.data.currentLocation.latitude = location.latitude;
-    _this.data.currentLocation.name = location.name;
-    _this.data.currentLocation.court = String(location.court || '').trim().slice(0, 20);
-    _this.data.currentLocation.address = location.address;
+    // 用户明确选定了场地：此后不再接受异步定位结果覆盖
+    _this.data.locationChosen = true;
+    var nextLocation = {
+      longitude: location.longitude,
+      latitude: location.latitude,
+      name: location.name,
+      court: String(location.court || '').trim().slice(0, 20),
+      address: location.address
+    };
+    _this.data.currentLocation = Object.assign({}, nextLocation);
     var activityInfo = _this.data.activityInfo;
-    activityInfo.location = _this.data.currentLocation;
+    activityInfo.location = Object.assign({}, nextLocation);
     _this.data.activityInfo = activityInfo;
-    var markers = _this.createMarkers(_this.data.activityInfo.location);
+    var markers = _this.createMarkers(activityInfo.location);
     _this.data.markers = markers;
     _this.deleteNoneElementsInArray(_this);
     _this.setData({
       activityInfo: activityInfo,
+      currentLocation: _this.data.currentLocation,
       markers: _this.data.markers
     });
   },

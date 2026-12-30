@@ -50,6 +50,23 @@ Page({
     });
   },
 
+  // 把最新备注同步给来源页，避免返回后仍用旧名字报名
+  notifyPreviousPage: function (note) {
+    var from = this.data.previousPage;
+    if (from !== 'mine' && from !== 'editActivity') return;
+    var pages = getCurrentPages();
+    if (pages.length < 2) return;
+    var prevPage = pages[pages.length - 2];
+    if (!prevPage) return;
+    // 我的页无备注时展示占位文案；编辑页必须置空，否则「+ 我报名」仍会用已删除的旧名字
+    prevPage.data.nameNote = (from === 'mine') ? (note || '我的备注') : (note || '');
+    if (typeof prevPage.queryNoteRecord === 'function') {
+      try { prevPage.queryNoteRecord(prevPage); } catch (err) {
+        console.warn('refresh previous page note failed:', err);
+      }
+    }
+  },
+
   saveAndNaviback: function() {
     if (this.data.saving) return;
     if ('' === this.data.nameNote) {
@@ -66,13 +83,7 @@ Page({
     this.setData({ saving: true });
     cloudUserSettings.saveField('nameNote', note).then(function () {
       that.setData({ saving: false });
-      if ('editActivity' == that.data.previousPage || 'mine' == that.data.previousPage) {
-        let pages = getCurrentPages();
-        if (pages.length >= 2) {
-          let prevPage = pages[pages.length - 2];
-          prevPage.data.nameNote = note;
-        }
-      }
+      that.notifyPreviousPage(note);
       wx.navigateBack({ delta: 1 });
     }).catch(function (err) {
       that.setData({ saving: false });
@@ -88,13 +99,7 @@ Page({
     cloudUserSettings.saveField('nameNote', '').then(function () {
       that.setData({ saving: false });
       that.data.nameNote = '';
-      if ('mine' == that.data.previousPage) {
-        let pages = getCurrentPages();
-        if (pages.length >= 2) {
-          let prevPage = pages[pages.length - 2];
-          prevPage.data.nameNote = '我的备注';
-        }
-      }
+      that.notifyPreviousPage('');
       wx.navigateBack({ delta: 1 });
     }).catch(function (err) {
       that.setData({ saving: false });
