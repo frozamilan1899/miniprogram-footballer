@@ -599,6 +599,23 @@ async function createAction(event, openid) {
   return ok(toWriteView(saved, openid))
 }
 
+// 没有云端 _id 的条目（本地活动）无法靠 _id 判重：按「发布者 + 主题 + 开球时间」查重。
+// 保证同一份备份重复导入、或上次导入成功但响应丢失后重试时幂等，不会产生重复活动。
+async function findSameSignature(openid, record) {
+  try {
+    const res = await activities
+      .where({ _openid: openid, subject: record.subject, time: record.time })
+      .limit(1)
+      .get()
+    const list = (res && res.data) || []
+    return list.length ? list[0] : null
+  } catch (err) {
+    // 查重失败不阻断恢复：宁可重复一次，也不让用户的数据恢复不出来
+    console.warn('restore signature lookup failed:', err && (err.errCode || err.message))
+    return null
+  }
+}
+
 // 批量恢复 / 导入：一次云函数调用写入多场，避免逐条调用的网络往返开销。
 // 走恢复语义：名单里的他人报名原样保留；云端已存在同 _id 的活动跳过，绝不重复创建。
 async function importBatchAction(event, openid) {
@@ -612,6 +629,14 @@ async function importBatchAction(event, openid) {
     // 本地活动（local_act_）没有云端 ID，交给云端分配
     const keepId = String(item._id || '').trim()
     const useId = keepId && keepId.indexOf('local_act_') !== 0 ? keepId : ''
+    if (!useId) {
+      // 本地活动没有云端 ID，永远不会撞「同 _id 已存在」的保护，只能靠内容签名判重
+      const same = await findSameSignature(openid, record)
+      if (same) {
+        skipped.push(keepId || String(same._id || ''))
+        continue
+      }
+    }
     let res = null
     if (useId) {
       try {
