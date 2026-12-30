@@ -7,23 +7,23 @@
       <text class="list-header__count" wx:if="{{locations.length}}">共 {{locations.length}} 处</text>
     </view>
 
-    <view wx:if="{{showManualForm}}" class="manual-form">
-      <view class="manual-form__title">{{formTitle}}</view>
+    <view wx:if="{{showPickForm}}" class="manual-form">
+      <view class="manual-form__title">地图已选点，可补充球场细分</view>
       <view class="manual-field">
         <text class="manual-label">场地名称</text>
-        <input class="manual-input" placeholder="请输入场地名称" placeholder-class="input-placeholder" value="{{manualName}}" bindinput="onManualNameInput" />
+        <input class="manual-input" placeholder="请输入场地名称" placeholder-class="input-placeholder" value="{{pickName}}" bindinput="onPickNameInput" />
       </view>
       <view class="manual-field">
         <text class="manual-label">球场细分</text>
-        <input class="manual-input" placeholder="如 3号场（选填）" placeholder-class="input-placeholder" maxlength="20" value="{{manualCourt}}" bindinput="onManualCourtInput" />
+        <input class="manual-input" placeholder="如 3号场（选填）" placeholder-class="input-placeholder" maxlength="20" value="{{pickCourt}}" bindinput="onPickCourtInput" />
       </view>
       <view class="manual-field">
         <text class="manual-label">场地地址</text>
-        <input class="manual-input" placeholder="选填" placeholder-class="input-placeholder" value="{{manualAddress}}" bindinput="onManualAddressInput" />
+        <input class="manual-input" placeholder="选填" placeholder-class="input-placeholder" value="{{pickAddress}}" bindinput="onPickAddressInput" />
       </view>
       <view class="manual-actions">
-        <button class="manual-btn manual-btn--primary" bindtap="saveManualLocation">保存</button>
-        <button class="manual-btn manual-btn--default" bindtap="cancelManualForm">取消</button>
+        <button class="manual-btn manual-btn--primary" bindtap="savePickedLocation">保存</button>
+        <button class="manual-btn manual-btn--default" bindtap="cancelPickForm">取消</button>
       </view>
     </view>
 
@@ -52,7 +52,6 @@
   </view>
 
   <view class="bottom-bar">
-    <button class="bottom-btn bottom-btn--primary" bindtap="chooseLocation">地图选点</button>
-    <button class="bottom-btn bottom-btn--secondary" bindtap="toggleManualForm">手动填写</button>
+    <button class="bottom-btn bottom-btn--primary" bindtap="chooseLocation">地图选点添加场地</button>
   </view>
 </view>

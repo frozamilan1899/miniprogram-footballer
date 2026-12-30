@@ -101,11 +101,9 @@ Page({
       // 打开已有数据的活动，因为有id
       this.data.publishNewActivity = false;
       this.data.activityId = options.id;
-      if (app.globalData.shared) {
-        this.queryDataFromCloud();
-      } else {
-        this.queryDataFromCache();
-      }
+      // 始终优先读云端权威数据：发布者走 manage（含名单身份与版本号），其他人走脱敏 get；
+      // 本地缓存只在云端不可用时做只读兜底
+      this.queryDataFromCloud();
     } else {
       this.data.publishNewActivity = true;
       this.applyPreferences();
@@ -147,6 +145,7 @@ Page({
     this.renderPage(this, false);
     this.data.publishNewActivity = true;
     this.data.publisher = true;
+    this.data.maskedView = false;
     this.data.expired = false;
     this.data.showTimePickerFlag = false;
     this.data.showDurationPickerFlag = false;
@@ -199,6 +198,7 @@ Page({
     this.data.currentLocation = Object.assign({}, location);
     this.data.publishNewActivity = true;
     this.data.publisher = true;
+    this.data.maskedView = false;
     this.data.expired = false;
     this.data.inProgress = false;
     this._memberSnapshot = null;
@@ -284,27 +284,36 @@ Page({
     wx.showLoading({ title: '加载中' });
     cloudActivities.manage(that.data.activityId).then(function (activity) {
       that.data.publisher = true;
-      that.data.activityInfo = activity;
-      that.initMemberSnapshot(activity);
-      that.checkActivityExpired(that);
-      that.adjustUIItems(that);
-      that.queryAndSetLoacation(that);
+      that.data.maskedView = false;
+      that.applyLoadedActivity(activity);
     }).catch(function () {
       // 脱敏的只读视图不含 referredOpenIds，补空数组避免发布者保存时报错
       return cloudActivities.get(that.data.activityId).then(function (activity) {
         that.data.publisher = !!activity.isPublisher;
+        // 脱敏视图没有名单身份：发布者在此视图下不能移除他人成员
+        that.data.maskedView = true;
         if (!Array.isArray(activity.referredOpenIds)) activity.referredOpenIds = [];
-        that.data.activityInfo = activity;
-        that.initMemberSnapshot(activity);
-        that.checkActivityExpired(that);
-        that.adjustUIItems(that);
-        that.queryAndSetLoacation(that);
-      }).catch(function () {
-        that.notify('warning', '活动不存在或已被发布者删除');
+        that.applyLoadedActivity(activity);
+      }).catch(function (err) {
+        // 云端明确「活动不存在」时不回退缓存，避免展示已删除活动的旧数据；其余情况回退缓存做只读展示
+        var notFound = !!err && err.message === '活动不存在';
+        if (notFound || !that.queryDataFromCache()) {
+          that.notify('warning', '活动不存在或已被发布者删除');
+        }
       });
     }).then(function () {
       wx.hideLoading();
     });
+  },
+
+  // 统一应用已加载的活动：记录名单快照、判定三态、按权限渲染
+  applyLoadedActivity: function (activity) {
+    this.data.activityInfo = activity;
+    this.initMemberSnapshot(activity);
+    this.checkActivityExpired(this);
+    this.adjustUIItems(this);
+    if (!this.data.publisher) this.renderPage(this, true);
+    this.queryAndSetLoacation(this);
   },
 
   // 记录打开活动时的名单快照，保存时据此生成增量操作，避免整份覆盖
@@ -325,10 +334,12 @@ Page({
 
   // 计算每条名单的「是否本人」与「是否可删」：发布者可删任意成员，参与者只能删自己
   // 取消代填后不存在借用身份的条目，历史无 openid 条目仅发布者可删
+  // 脱敏只读视图（manage 失败回退）没有他人身份，发布者在此视图下不能移除他人成员
   decorateMembers: function (activity) {
     if (!activity) return activity;
     var identity = this.getCurrentIdentity(activity._openid);
     var isPublisher = !!this.data.publisher;
+    var masked = !!this.data.maskedView;
     ['signUpList', 'askForLeaveList'].forEach(function (key) {
       var list = activity[key];
       if (!Array.isArray(list)) return;
@@ -338,7 +349,7 @@ Page({
           ? m.mine
           : (!!identity && !!m.openid && m.openid === identity);
         m.mine = mine;
-        m.canDelete = isPublisher || mine;
+        m.canDelete = mine || (isPublisher && !masked);
       });
     });
     return activity;
@@ -390,27 +401,26 @@ Page({
     return ops;
   },
 
+  // 云端不可用时的只读兜底：从本地缓存取活动，返回是否命中
   queryDataFromCache: function() {
-    // 优先从本地活动列表中获取指定id的活动信息
     var cachedActivities = localActivities.getLocalActivities();
-    var found = false;
     for (let i = 0; i < cachedActivities.length; i++) {
       let cachedActivity = cachedActivities[i];
       if (this.data.activityId == cachedActivity._id) {
         this.data.activityInfo = cachedActivity;
-        found = true;
-        break;
+        var ownerId = cachedActivity._openid;
+        this.data.publisher = !ownerId || ownerId === this.getCurrentIdentity(ownerId);
+        this.data.maskedView = false;
+        this.initMemberSnapshot(cachedActivity);
+        this.checkActivityExpired(this);
+        this.adjustUIItems(this);
+        if (!this.data.publisher) this.renderPage(this, true);
+        this.queryAndSetLoacation(this);
+        this.notify('warning', '当前无法连接云端，展示的是本地缓存');
+        return true;
       }
     }
-    if (!found) {
-      // 如果从缓存中未能找到对应的活动，那么从云上查询
-      this.queryDataFromCloud();
-      return;
-    }
-    this.initMemberSnapshot(this.data.activityInfo);
-    this.checkActivityExpired(this);
-    this.adjustUIItems(this);
-    this.queryAndSetLoacation(this);
+    return false;
   },
 
   checkActivityExpired: function(_this) {
@@ -655,7 +665,7 @@ Page({
     var identity = this.getCurrentIdentity(this.data.activityInfo._openid);
     var list = this.data.activityInfo[listKey] || [];
     for (let i = 0; i < list.length; i++) {
-      if (list[i] && identity && list[i].openid === identity) {
+      if (list[i] && (list[i].mine || (identity && list[i].openid === identity))) {
         this.notify('warning', '你已在' + (isSignUp ? '报名' : '请假') + '名单中');
         return;
       }
@@ -769,7 +779,11 @@ Page({
     if (!member) return;
     // 前端先按权限拦截：发布者可删任意成员，参与者只能删自己
     if (!member.canDelete) {
-      that.notify('warning', '只有发布者或本人可以移除该成员');
+      if (that.data.publisher && that.data.maskedView && !member.mine) {
+        that.notify('warning', '当前为只读视图，请联网后重新进入活动再管理成员');
+      } else {
+        that.notify('warning', '只有发布者或本人可以移除该成员');
+      }
       return;
     }
     Dialog.confirm({

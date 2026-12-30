@@ -231,15 +231,8 @@ page {
 }
 
 .bottom-btn--primary {
-  flex: 6;
+  flex: 1;
   background: #07C160;
   color: #FFFFFF;
   font-size: var(--font-title);
-}
-
-.bottom-btn--secondary {
-  flex: 4;
-  background: #E8F8EE;
-  color: #07C160;
-  font-size: 28rpx;
 }

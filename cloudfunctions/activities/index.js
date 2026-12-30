@@ -357,24 +357,23 @@ async function nearbyAction(openid, event) {
   })
 }
 
-// 邀请页按 id 读取活动：公开展示活动信息与名单姓名，但不下发 openid、订阅名单等身份数据
-async function getAction(event, openid) {
-  const id = String(event._id || '').trim()
-  if (!id) return fail('缺少活动 ID')
-  const existing = await getById(id)
-  if (!existing) return fail('活动不存在')
-
-  const signUpList = cleanMemberList(existing.signUpList).map(function (m) {
+// 名单脱敏：只保留展示名与「是否本人」标记，不下发任何 openid
+function maskMemberList(list, openid) {
+  return cleanMemberList(list).map(function (m) {
     return { content: m.content, close: m.close, mine: !!openid && m.openid === openid }
   })
-  const askForLeaveList = cleanMemberList(existing.askForLeaveList).map(function (m) {
-    return { content: m.content, close: m.close, mine: !!openid && m.openid === openid }
-  })
-  const myStatus = signUpList.some(function (m) { return m.mine })
-    ? 'signUp'
-    : (askForLeaveList.some(function (m) { return m.mine }) ? 'askForLeave' : '')
+}
 
-  return ok({
+function resolveMyStatus(signUpList, askForLeaveList) {
+  if (signUpList.some(function (m) { return m.mine })) return 'signUp'
+  return askForLeaveList.some(function (m) { return m.mine }) ? 'askForLeave' : ''
+}
+
+// 邀请页只读视图：公开展示活动信息与名单姓名，不下发 openid、referredOpenIds、订阅名单与版本号
+function toInviteView(existing, openid) {
+  const signUpList = maskMemberList(existing.signUpList, openid)
+  const askForLeaveList = maskMemberList(existing.askForLeaveList, openid)
+  return {
     _id: existing._id,
     subject: existing.subject,
     time: existing.time,
@@ -385,9 +384,31 @@ async function getAction(event, openid) {
     updateTime: existing.updateTime,
     signUpList: signUpList,
     askForLeaveList: askForLeaveList,
-    myStatus: myStatus,
+    myStatus: resolveMyStatus(signUpList, askForLeaveList),
     isPublisher: !!openid && existing._openid === openid
-  })
+  }
+}
+
+// 写操作返回视图：非发布者与邀请页同样脱敏；发布者本就可通过 manage 读到完整文档，
+// 因此额外回传 _openid、version 与完整名单（含他人 openid），保证保存后仍能继续管理成员
+function toWriteView(existing, openid) {
+  const view = toInviteView(existing, openid)
+  if (view.isPublisher) {
+    view._openid = existing._openid
+    view.version = Number(existing.version) || 0
+    view.signUpList = cleanMemberList(existing.signUpList)
+    view.askForLeaveList = cleanMemberList(existing.askForLeaveList)
+  }
+  return view
+}
+
+// 邀请页按 id 读取活动：公开展示活动信息与名单姓名，但不下发 openid、订阅名单等身份数据
+async function getAction(event, openid) {
+  const id = String(event._id || '').trim()
+  if (!id) return fail('缺少活动 ID')
+  const existing = await getById(id)
+  if (!existing) return fail('活动不存在')
+  return ok(toInviteView(existing, openid))
 }
 
 // 编辑页管理视图：仅发布者可读取完整活动文档（含名单 openid 与 version），供增量保存与精确移除成员
@@ -422,7 +443,8 @@ async function subscribeAction(event, openid) {
   })
   if (!result) return fail('活动不存在')
   if (result.ok === false) return result
-  return ok(result.patch)
+  // 不回传订阅名单（含其他订阅者 openid）
+  return ok({ _id: id })
 }
 
 // 事务内已原子消费订阅名额，这里只负责发送；单条失败不影响主业务
@@ -501,7 +523,7 @@ async function createAction(event, openid) {
   const saved = Object.assign({ _id: res._id }, record)
   const joined = cleanMemberList(saved.signUpList).some(function (m) { return m.openid === openid })
   await upsertFootprint(openid, saved, joined ? '已报名' : '我发起', joined)
-  return ok(saved)
+  return ok(toWriteView(saved, openid))
 }
 
 // 批量导入本地活动：一次云函数调用写入多场，避免逐条调用的网络往返开销
@@ -515,7 +537,7 @@ async function importBatchAction(event, openid) {
     const saved = Object.assign({ _id: res._id }, record)
     const joined = cleanMemberList(saved.signUpList).some(function (m) { return m.openid === openid })
     await upsertFootprint(openid, saved, joined ? '已报名' : '我发起', joined)
-    created.push(saved)
+    created.push(toWriteView(saved, openid))
   }
   return ok({ created: created })
 }
@@ -576,7 +598,7 @@ async function updateAction(event, openid) {
       console.warn('sync footprints after update failed:', id, err && (err.errCode || err.message))
     }
   }
-  return ok(result.saved)
+  return ok(toWriteView(result.saved, openid))
 }
 
 async function removeAction(event, openid) {
@@ -584,13 +606,22 @@ async function removeAction(event, openid) {
   if (!id) return fail('缺少活动 ID')
   const result = await withActivityTransaction(id, function (existing) {
     if (existing._openid !== openid) return fail('只有发布者可以删除活动')
-    const consume = consumeSubscription(existing, 'cancel', null)
+    // 只有未开球的活动才通知订阅者；已开球 / 已结束的活动删除时静默，
+    // 避免「清理已结束活动」给历史订阅者误发「活动取消」
+    const started = isActivityLocked(existing, Date.now())
+    const consume = started ? null : consumeSubscription(existing, 'cancel', null)
     const patch = consume ? consume.patch : null
     return Object.assign({ remove: true, patch: patch, existing: existing, targets: consume ? consume.targets : [] })
   })
   if (!result) return fail('活动不存在')
   if (result.ok === false) return result
   await sendTargets(result.existing, 'cancel', '', result.targets)
+  // 删除自己发布的活动时一并清掉自己的足迹快照；他人参与者的足迹保留（活动删除不影响他人历史）
+  try {
+    await removeFootprint(openid, id)
+  } catch (err) {
+    console.warn('remove own footprint failed:', id, err && (err.errCode || err.message))
+  }
   return ok({ _id: id })
 }
 
@@ -635,7 +666,7 @@ async function memberAction(event, openid, targetField) {
     await removeFootprint(openid, id)
   }
   await sendTargets(saved, 'progress', (targetField === 'signUpList' ? '报名' : '请假') + '：' + content, result.targets)
-  return ok(saved)
+  return ok(toWriteView(saved, openid))
 }
 
 // 修改自己的名字：只改本人那一条的展示名，不改变报名/请假归属，也不影响他人条目
@@ -668,7 +699,7 @@ async function renameAction(event, openid) {
   })
   if (!result) return fail('活动不存在')
   if (result.ok === false) return result
-  return ok(result.saved)
+  return ok(toWriteView(result.saved, openid))
 }
 
 // 移除成员：只删一条，权限为「本人退出」或「发布者管理」
@@ -730,7 +761,7 @@ async function removeMemberAction(event, openid) {
   if (result.ok === false) return result
   // 只有带身份的条目才有足迹快照；历史无 openid 条目不产生足迹
   if (result.removedOpenId) await removeFootprint(result.removedOpenId, id)
-  return ok(result.saved)
+  return ok(toWriteView(result.saved, openid))
 }
 
 // 清空当前用户创建的云端活动与自己的足迹；不改他人活动文档与他人足迹

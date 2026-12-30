@@ -141,12 +141,18 @@ function rename(id, content) {
   });
 }
 
+// 写操作返回的是脱敏视图（非发布者不含 _openid / version），合并缓存中已有的同名字段，
+// 避免把权限判断与版本号从缓存里抹掉
 function refreshOne(saved) {
   if (!saved || !saved._id) return;
   const cache = readCache();
   const index = cache.findIndex(function (item) { return item._id === saved._id; });
   if (index >= 0) {
-    cache[index] = saved;
+    const old = cache[index] || {};
+    const merged = Object.assign({}, old, saved);
+    if (!saved._openid && old._openid) merged._openid = old._openid;
+    if (saved.version === undefined && old.version !== undefined) merged.version = old.version;
+    cache[index] = merged;
   } else {
     cache.unshift(saved);
   }
