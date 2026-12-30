@@ -182,10 +182,9 @@ function importLocalActivities() {
   });
 }
 
+// 只删除自己创建的云端活动与自己的足迹；清空标记由 userSettings 云函数写入，调用方随后统一 syncToCache
 function clearMine() {
-  return call('clearMine').then(function (res) {
-    return syncToCache().then(function () { return res; });
-  });
+  return call('clearMine');
 }
 
 function isCloudReady() {

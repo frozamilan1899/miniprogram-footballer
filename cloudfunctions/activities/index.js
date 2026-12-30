@@ -8,6 +8,7 @@ cloud.init({
 const db = cloud.database()
 const activities = db.collection('activities')
 const footprints = db.collection('footprints')
+const userSettings = db.collection('userSettings')
 const config = require('./config.js')
 
 function fail(message) {
@@ -109,10 +110,27 @@ function haversineKm(lat1, lng1, lat2, lng2) {
   return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
 }
 
+// 读取当前用户的「清空全部数据」时间戳；只用于过滤列表，不改动他人活动文档与他人足迹
+async function getActivitiesClearedAt(openid) {
+  if (!openid) return 0
+  try {
+    const res = await userSettings.where({ _openid: openid }).limit(50).get()
+    let clearedAt = 0
+    for (const doc of (res.data || [])) {
+      const value = Number(doc.activitiesClearedAt) || 0
+      if (value > clearedAt) clearedAt = value
+    }
+    return clearedAt
+  } catch (e) {
+    return 0
+  }
+}
+
 // 列表只返回与自己相关的活动：我发布的 + 我报名或请假的；分批扫描后按页返回
 async function listAction(openid, event) {
   const skip = Math.max(0, parseInt(event.skip, 10) || 0)
   const limit = Math.min(100, Math.max(1, parseInt(event.limit, 10) || 20))
+  const clearedAt = await getActivitiesClearedAt(openid)
   const mine = []
   const batch = 100
   let scanSkip = 0
@@ -123,6 +141,10 @@ async function listAction(openid, event) {
     list.forEach(function (act) {
       if (act._openid === openid) {
         mine.push(act)
+        return
+      }
+      // 清空前已存在的他人活动不再出现在「近期活动」；后续被更新则会重新出现
+      if (clearedAt && (Number(act.updateTime) || 0) < clearedAt) {
         return
       }
       const signUp = cleanMemberList(act.signUpList)

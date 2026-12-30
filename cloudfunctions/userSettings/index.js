@@ -76,13 +76,26 @@ exports.main = async function (event) {
       return ok(patch)
     }
 
+    // 清空个人配置但保留文档，并写下活动清空时间戳供 activities 云函数过滤清空前已存在的他人活动
     if (action === 'clear') {
-      const res = await settings.where({ _openid: openid }).get()
-      const list = (res.data || [])
-      for (const doc of list) {
-        await settings.doc(doc._id).remove()
+      const clearedAt = Date.now()
+      const patch = {
+        nameNote: '',
+        locations: [],
+        preferences: cleanPreferences(null),
+        activitiesClearedAt: clearedAt,
+        updateTime: clearedAt
       }
-      return ok({ cleared: list.length })
+      const res = await settings.where({ _openid: openid }).get()
+      const list = res.data || []
+      if (list.length) {
+        for (const doc of list) {
+          await settings.doc(doc._id).update({ data: patch })
+        }
+      } else {
+        await settings.add({ data: Object.assign({ _openid: openid }, patch) })
+      }
+      return ok({ clearedAt: clearedAt })
     }
 
     return fail('未知操作：' + action)

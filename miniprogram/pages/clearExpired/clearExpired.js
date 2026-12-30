@@ -98,13 +98,14 @@ Page({
         };
         if (cloudActivities.isCloudReady()) {
           wx.showLoading({ title: '清理中...' });
-          Promise.all([
-            cloudActivities.clearMine(),
-            cloudUserSettings.clearCloud()
-          ]).then(function () {
-            wx.hideLoading();
-            finish();
-          }).catch(function (err) {
+          // 串行：先清自己的活动与足迹，再清设置并写下 activitiesClearedAt，最后用过滤后的 list 刷新缓存
+          cloudActivities.clearMine()
+            .then(function () { return cloudUserSettings.clearCloud(); })
+            .then(function () { return cloudActivities.syncToCache(); })
+            .then(function () {
+              wx.hideLoading();
+              finish();
+            }).catch(function (err) {
             wx.hideLoading();
             console.warn('clear all cloud data failed:', err);
             wx.showToast({ title: '清空失败，请重试', icon: 'none' });
