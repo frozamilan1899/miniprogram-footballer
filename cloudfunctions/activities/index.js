@@ -59,6 +59,14 @@ async function getById(id) {
   return res.data
 }
 
+// 读取活动，文档不存在时返回 null。
+// 默认 db 的 doc.get() 在文档不存在时会抛错，只适合「存在才继续」的路径；
+// 批量删除需要把「已不存在」当成已清理，不能靠 catch 兜（会把真实失败也吞成不存在）。
+async function findById(id) {
+  const res = await txDb.collection('activities').doc(id).get()
+  return (res && res.data) || null
+}
+
 // 事务内读-改-写单个活动文档，避免少量并发报名/请假/订阅时名单与订阅名额互相覆盖。
 // compute 返回 { patch } 表示更新，{ remove: true } 表示删除；返回 fail(...) 等无操作结果表示回滚；返回 null 表示文档不存在。
 // 事务冲突时自动重试，最多 4 次；足迹与通知在事务提交后再处理。
@@ -867,7 +875,7 @@ async function removeBatchAction(event, openid) {
   const failed = []
   for (const id of ids) {
     try {
-      const existing = await getById(id)
+      const existing = await findById(id)
       if (!existing) {
         // 已被删除：视为已清理，前端无需再处理
         removed.push(id)

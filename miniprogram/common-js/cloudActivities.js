@@ -58,6 +58,9 @@ function subscribe(id, options) {
 }
 
 // 分页拉取全量活动写入本地缓存（供离线展示与统计）
+// 云端是权威数据源，但尚未上云的本地活动（local_act_）不能被整份覆盖抹掉：
+// 它们只在登录成功后的 importLocalOnce 里上云，若 login 失败或与本次同步竞态，
+// 覆盖即等于永久丢失。保留后由 importLocalActivities 继续上传，上传成功才被云端 ID 取代。
 function syncToCache() {
   const all = [];
   function load(skip) {
@@ -67,10 +70,26 @@ function syncToCache() {
       if (res && res.hasMore && items.length && all.length < 2000) {
         return load(skip + items.length);
       }
-      return writeCache(all);
+      return writeCacheWithPending(all);
     });
   }
   return load(0);
+}
+
+// 用云端结果重建缓存，同时保留仍待上云的本地活动
+function writeCacheWithPending(cloudItems) {
+  const list = Array.isArray(cloudItems) ? cloudItems : [];
+  const pending = readCache().filter(function (item) {
+    return item && String(item._id || '').indexOf('local_act_') === 0;
+  });
+  if (!pending.length) return writeCache(list);
+
+  const cloudIds = {};
+  list.forEach(function (item) {
+    if (item && item._id) cloudIds[item._id] = true;
+  });
+  const kept = pending.filter(function (item) { return !cloudIds[item._id]; });
+  return writeCache(list.concat(kept));
 }
 
 function create(activity) {
@@ -185,24 +204,53 @@ function refreshOne(saved) {
 }
 
 // 脱敏名单回填身份：新视图只给展示名与 mine 标记，按展示名从旧缓存里找回 openid，
-// 找回时优先匹配本人条目；找不到的保持无身份（与历史无名条目一致，发布者可管理）
+// 找回时优先匹配本人条目；找不到的保持无身份（与历史无名条目一致，发布者可管理）。
+// 一个旧 openid 只能被认领一次：同一活动里出现同名多人时，若把两条都填成同一个 openid，
+// 备份导出再恢复会按 openid 去重，静默丢掉其中一人。
 function keepMemberIdentity(oldList, newList) {
   const old = Array.isArray(oldList) ? oldList : [];
-  return newList.map(function (m) {
-    if (!m || m.openid) return m;
-    const content = String(m.content || '');
-    let matched = null;
+  const claimed = {};
+  const result = newList.map(function (m) { return m; });
+  let identity = '';
+  try {
+    const app = getApp();
+    identity = (app && app.globalData && (app.globalData.cloudOpenId || app.globalData.openid)) || '';
+  } catch (e) {}
+
+  function claim(member, preferOpenid) {
+    if (!member || member.openid) return '';
+    const content = String(member.content || '');
+    let fallback = '';
     for (let i = 0; i < old.length; i++) {
       const o = old[i];
-      if (!o || !o.openid || String(o.content || '') !== content) continue;
-      if (m.mine) {
-        matched = o;
-        break;
+      if (!o || !o.openid || claimed[o.openid]) continue;
+      if (String(o.content || '') !== content) continue;
+      // 本人条目优先认领自己原来的那条，避免与同名他人互相抢身份
+      if (preferOpenid && o.openid === preferOpenid) {
+        claimed[o.openid] = true;
+        return o.openid;
       }
-      if (!matched) matched = o;
+      if (!fallback) fallback = o.openid;
     }
-    return matched ? Object.assign({}, m, { openid: matched.openid }) : m;
+    if (fallback) {
+      claimed[fallback] = true;
+      return fallback;
+    }
+    return '';
+  }
+
+  newList.forEach(function (m, index) {
+    if (!m || !m.mine) return;
+    const openid = claim(m, identity);
+    if (openid) result[index] = Object.assign({}, m, { openid: openid });
   });
+  newList.forEach(function (m, index) {
+    if (!m || m.mine) return;
+    const openid = claim(m, '');
+    if (openid) result[index] = Object.assign({}, m, { openid: openid });
+  });
+
+  return result;
 }
 
 function importBatch(items) {
