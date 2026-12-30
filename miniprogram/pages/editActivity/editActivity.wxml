@@ -1,6 +1,5 @@
 <view class="container">
   <view class="page-body">
-    <canvas canvas-id="shareBox" style="width:300px;height:0px;"></canvas>
     <van-notify id="van-notify" />
     <van-dialog id="van-dialog" />
 
@@ -58,10 +57,6 @@
         <text class="venue-guide" wx:elif="{{!expired}}">点击选点或手动填写 ›</text>
         <text class="venue-guide" wx:else>未设置场地</text>
         <text class="venue-change" wx:if="{{activityInfo.location.name && !expired}}">更换 ›</text>
-      </view>
-      <view class="venue-court" wx:if="{{activityInfo.location.name && !expired}}">
-        <text class="venue-court__label">球场细分</text>
-        <input class="venue-court__input" placeholder="如 3号场（选填）" placeholder-class="venue-court__placeholder" maxlength="20" disabled="{{locationDisabled || expired}}" value="{{activityInfo.location.court || ''}}" bindinput="onCourtInput" />
       </view>
       <view class="venue-address" wx:if="{{activityInfo.location.address}}" bindtap="openLocation">{{activityInfo.location.address}}</view>
       <map id="map" wx:if="{{activityInfo.location.name}}" longitude="{{activityInfo.location.longitude}}" latitude="{{activityInfo.location.latitude}}" scale="14" markers="{{markers}}" show-compass="true" enable-zoom="false" enable-scroll='{{false}}' bindtap="openLocation"></map>

@@ -80,9 +80,6 @@ Page({
       return options;
     },
     // ------------------------------
-    sharePicUrl: "",
-    // ------------------------------
-    // ------------------------------
     nameNote: '',
     // ------------------------------
     showDurationPickerFlag: false,
@@ -845,16 +842,6 @@ Page({
     });
   },
 
-  onCourtInput: function (e) {
-    if (this.data.expired || !this.data.publisher) return;
-    var court = String((e.detail && e.detail.value !== undefined) ? e.detail.value : '').slice(0, 20);
-    var activityInfo = this.data.activityInfo;
-    activityInfo.location = Object.assign({}, activityInfo.location, { court: court });
-    this.data.activityInfo = activityInfo;
-    if (this.data.currentLocation) this.data.currentLocation.court = court;
-    this.setData({ 'activityInfo.location.court': court });
-  },
-
   createMarkers: function(location) {
     var markers = [{
       iconPath: "../../images/marker_01.png",
@@ -973,42 +960,6 @@ Page({
     this.setData({
       activityInfo: this.data.activityInfo
     });
-  },
-
-  /**
-   * ================================================================
-   * canvas绘制图片相关的代码
-   * ================================================================
-   */
-  //绘制canvas图片
-  drawShareImage: function() {
-    //创建一个canvas对象
-    const ctx = wx.createCanvasContext('shareBox', this);
-    //绘制画布，并在回调中获取画布文件的临时路径
-    var that = this;
-    var width = (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()).windowWidth;
-    ctx.draw(true, function() {
-      wx.canvasToTempFilePath({
-        x: 20,
-        y: 100,
-        width: width - 40,
-        height: 200,
-        canvasId: 'shareBox',
-        success(res) {
-          console.log(res)
-          if (res.tempFilePath) {
-            that.data.sharePicUrl = res.tempFilePath;
-            // 将绘制的图片缓存
-            wx.setStorageSync(app.globalData.sharePicUrlKey, res.tempFilePath);
-          }
-        }
-      });
-    });
-  },
-  //绘制图片封装
-  drawImage: function(ctx, url, x, y, w, h) {
-    var scale = (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()).windowWidth / 375;
-    ctx.drawImage(url, x * scale, y * scale, w * scale, h * scale);
   },
 
   /**

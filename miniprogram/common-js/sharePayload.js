@@ -64,7 +64,7 @@ function buildShareTitle(activity) {
   var timePart = showTime.length >= 16 ? showTime.slice(5, 16) : showTime;
   var place = clamp(util.venueText(activity.location), 12);
   var tail = [timePart, place].filter(Boolean).join(' · ');
-  return '咱们球场见 · ' + subject + (tail ? '｜' + tail : '');
+  return (tail ? tail + '｜' : '') + subject;
 }
 
 function formatTime(time) {

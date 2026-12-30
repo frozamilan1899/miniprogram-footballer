@@ -60,19 +60,4 @@
     </view>
   </view>
 
-  <canvas id="footprintPoster" type="2d" class="poster-canvas"></canvas>
-
-  <view wx:if="{{showPoster}}" class="poster-mask" bindtap="closePoster">
-    <view class="poster-dialog" catchtap="noop">
-      <image class="poster-preview" src="{{posterPath}}" mode="widthFix" />
-      <view class="poster-actions">
-        <button class="poster-btn poster-btn--cancel" bindtap="closePoster">关闭</button>
-        <button class="poster-btn poster-btn--save" bindtap="savePoster">保存到相册</button>
-      </view>
-    </view>
-  </view>
-
-  <view class="bottom-bar">
-    <view class="bottom-bar__btn" bindtap="previewPoster">生成我的足迹海报</view>
-  </view>
 </view>

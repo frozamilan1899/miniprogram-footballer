@@ -65,7 +65,6 @@ App({
     db: createOfflineDb(),
     openid: "",
     previousActivitiesInfoKey: "previousActivitiesInfo",
-    sharePicUrlKey: "sharePicUrl",
     avatarKey: "footballer_avatar_url",
     noteKey: "footballer_name_note",
     locationsKey: "footballer_locations",

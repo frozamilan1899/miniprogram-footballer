@@ -8,6 +8,7 @@
     </view>
 
     <view wx:if="{{showManualForm}}" class="manual-form">
+      <view class="manual-form__title">{{formTitle}}</view>
       <view class="manual-field">
         <text class="manual-label">场地名称</text>
         <input class="manual-input" placeholder="请输入场地名称" placeholder-class="input-placeholder" value="{{manualName}}" bindinput="onManualNameInput" />

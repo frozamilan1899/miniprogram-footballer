@@ -93,6 +93,14 @@ page {
   border-radius: var(--radius-sm);
 }
 
+.manual-form__title {
+  margin-bottom: 20rpx;
+  font-size: 28rpx;
+  line-height: 40rpx;
+  font-weight: 500;
+  color: #07C160;
+}
+
 .manual-field {
   display: flex;
   flex-direction: column;

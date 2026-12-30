@@ -21,6 +21,9 @@ Page({
     },
     previousPage: '',
     showManualForm: false,
+    formSource: 'manual',
+    formTitle: '手动填写场地',
+    pendingMapLocation: null,
     manualName: '',
     manualCourt: '',
     manualAddress: ''
@@ -41,6 +44,9 @@ Page({
     this.data.location = {}
     this.data.previousPage = '';
     this.data.showManualForm = false;
+    this.data.formSource = 'manual';
+    this.data.formTitle = '手动填写场地';
+    this.data.pendingMapLocation = null;
     this.data.manualName = '';
     this.data.manualCourt = '';
     this.data.manualAddress = '';
@@ -120,25 +126,45 @@ Page({
     wx.chooseLocation({
       success: function (res) {
         console.log(res);
-        that.data.location.longitude = res.longitude;
-        that.data.location.latitude = res.latitude;
-        that.data.location.name = res.name;
-        that.data.location.address = res.address;
-        that.storeLocationRecord(that, that.data.location, true);
+        // 地图选点先带出场地的名称/地址/坐标，展开表单让用户补填「球场细分」后再入库
+        that.setData({
+          showManualForm: true,
+          formSource: 'map',
+          formTitle: '地图已选点，可补充球场细分',
+          pendingMapLocation: {
+            longitude: res.longitude,
+            latitude: res.latitude,
+            name: res.name || '',
+            address: res.address || ''
+          },
+          manualName: res.name || '',
+          manualCourt: '',
+          manualAddress: res.address || ''
+        });
       },
       fail: function (res) {
         console.log(res);
         that.notify('warning', '无法调起地图选点，已展开手动填写');
         that.setData({
-          showManualForm: true
+          showManualForm: true,
+          formSource: 'manual',
+          formTitle: '手动填写场地',
+          pendingMapLocation: null
         });
       }
     })
   },
 
   toggleManualForm: function () {
+    var show = !this.data.showManualForm;
     this.setData({
-      showManualForm: !this.data.showManualForm
+      showManualForm: show,
+      formSource: 'manual',
+      formTitle: '手动填写场地',
+      pendingMapLocation: null,
+      manualName: '',
+      manualCourt: '',
+      manualAddress: ''
     });
   },
 
@@ -157,6 +183,9 @@ Page({
   cancelManualForm: function () {
     this.setData({
       showManualForm: false,
+      formSource: 'manual',
+      formTitle: '手动填写场地',
+      pendingMapLocation: null,
       manualName: '',
       manualCourt: '',
       manualAddress: ''
@@ -171,9 +200,10 @@ Page({
       this.notify('warning', '请填写场地名称');
       return;
     }
+    var mapPick = (this.data.formSource === 'map') ? this.data.pendingMapLocation : null;
     var location = {
-      longitude: defaultCoordinate.longitude,
-      latitude: defaultCoordinate.latitude,
+      longitude: mapPick ? mapPick.longitude : defaultCoordinate.longitude,
+      latitude: mapPick ? mapPick.latitude : defaultCoordinate.latitude,
       name: name,
       court: court,
       address: address
@@ -181,6 +211,9 @@ Page({
     this.storeLocationRecord(this, location, true);
     this.setData({
       showManualForm: false,
+      formSource: 'manual',
+      formTitle: '手动填写场地',
+      pendingMapLocation: null,
       manualName: '',
       manualCourt: '',
       manualAddress: ''
