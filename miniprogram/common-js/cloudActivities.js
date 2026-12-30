@@ -358,8 +358,13 @@ function restoreActivitiesFromBackup(backupActivities) {
     return !!identity && owner === identity;
   }
   return syncToCache().then(function () {
+    // 只统计真正的云端 ID：syncToCache 会保留未上云的 local_act_，
+    // 若把它们也算作「云端已存在」，备份里同 ID 的活动会被跳过而永不恢复
     const cloudIds = {};
-    readCache().forEach(function (c) { if (c && c._id) cloudIds[c._id] = true; });
+    readCache().forEach(function (c) {
+      const id = String((c && c._id) || '');
+      if (id && id.indexOf('local_act_') !== 0) cloudIds[id] = true;
+    });
     const pending = backup.filter(function (item) {
       if (!item || !item.subject || !item.time) return false;
       if (item._id && cloudIds[item._id]) return false;
