@@ -60,6 +60,10 @@ Page({
   },
 
   clearExpired: function () {
+    if (!this.data.statsLoaded) {
+      wx.showToast({ title: '正在同步数据，请稍候', icon: 'none' });
+      return;
+    }
     const expired = this.data.stats.expired;
     if (expired === 0) {
       wx.showToast({ title: '无已结束活动', icon: 'none' });
@@ -77,12 +81,34 @@ Page({
         const ids = cached
           .filter(function (a) { return isOwnActivity(a) && isExpired(a, now); })
           .map(function (a) { return a._id; });
+        if (!ids.length) {
+          that.refreshStats();
+          wx.showToast({ title: '无已结束活动', icon: 'none' });
+          return;
+        }
         if (cloudActivities.isCloudReady()) {
           wx.showLoading({ title: '清理中...' });
-          // 一次云调用批量删除，避免 N 场 N 次往返
-          cloudActivities.removeBatch(ids).then(function (result) {
-            const removed = (result && result.removed) || [];
-            const failed = (result && result.failed) || [];
+          // 一次云调用最多接收 200 个 id：超过时分批串行删除，避免只删掉前 200 场却提示全部清理
+          const BATCH_LIMIT = 200;
+          const chunks = [];
+          for (let i = 0; i < ids.length; i += BATCH_LIMIT) {
+            chunks.push(ids.slice(i, i + BATCH_LIMIT));
+          }
+          const removed = [];
+          const failed = [];
+          let chain = Promise.resolve();
+          chunks.forEach(function (chunk) {
+            chain = chain.then(function () {
+              return cloudActivities.removeBatch(chunk).then(function (result) {
+                ((result && result.removed) || []).forEach(function (id) { removed.push(id); });
+                ((result && result.failed) || []).forEach(function (id) { failed.push(id); });
+              }).catch(function (err) {
+                console.warn('removeBatch chunk failed:', err && err.message);
+                chunk.forEach(function (id) { failed.push(id); });
+              });
+            });
+          });
+          chain.then(function () {
             // 删除已成功，缓存刷新失败不应再报「清理失败」：以服务端返回的删除结果为准
             return cloudActivities.syncToCache().catch(function (err) {
               console.warn('sync after clear expired failed:', err);

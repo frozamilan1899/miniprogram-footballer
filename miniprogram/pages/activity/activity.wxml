@@ -83,12 +83,20 @@
       </van-swipe-cell>
     </view>
 
-    <view wx:if="{{visibleActivities.length && !selecting}}" class="load-more">
+    <view wx:if="{{dataLoaded && visibleActivities.length && !selecting}}" class="load-more">
       <view wx:if="{{loading}}" class="load-more__loading">
         <view class="load-more__spinner"></view>
         <text>加载中…</text>
       </view>
       <text wx:else>{{hasMoreActivities ? '上拉加载更多' : '没有更多活动了'}}</text>
+    </view>
+
+    <view wx:if="{{dataLoaded && !visibleActivities.length && hasMoreActivities && !selecting}}" class="load-more">
+      <view wx:if="{{loading}}" class="load-more__loading">
+        <view class="load-more__spinner"></view>
+        <text>加载中…</text>
+      </view>
+      <text wx:else bindtap="onContinueLoad">当前筛选下暂无更多 · 点击继续加载</text>
     </view>
 
     <view wx:if="{{dataLoaded && !visibleActivities.length && !hasMoreActivities}}" class="empty-state">

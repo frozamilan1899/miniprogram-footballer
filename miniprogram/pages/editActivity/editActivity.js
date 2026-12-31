@@ -105,9 +105,16 @@ Page({
       // 打开已有数据的活动，因为有id
       this.data.publishNewActivity = false;
       this.data.activityId = options.id;
-      // 始终优先读云端权威数据：发布者走 manage（含名单身份与版本号），其他人走脱敏 get；
-      // 本地缓存只在云端不可用时做只读兜底
-      this.queryDataFromCloud();
+      if (String(options.id || '').indexOf('local_act_') === 0) {
+        // 尚未上云的本地活动：只读本地，不能把 local_act_ 当云端 ID 请求
+        if (!this.queryDataFromCache(true)) {
+          this.notify('warning', '活动不存在或已被发布者删除');
+        }
+      } else {
+        // 始终优先读云端权威数据：发布者走 manage（含名单身份与版本号），其他人走脱敏 get；
+        // 本地缓存只在云端不可用时做只读兜底
+        this.queryDataFromCloud();
+      }
     } else {
       this.data.publishNewActivity = true;
       this.applyPreferences();
@@ -248,6 +255,10 @@ Page({
   onSubscribeNotice: function () {
     var that = this;
     if (!this.data.activityId || this.data.publishNewActivity || this.data.expired) return;
+    if (this.isLocalActivityId(this.data.activityId)) {
+      this.notify('warning', '活动同步到云端后才能订阅通知');
+      return;
+    }
     var progressId = cloudConfig.subscribeTemplates.progress;
     var cancelId = cloudConfig.subscribeTemplates.cancel;
     wx.requestSubscribeMessage({
@@ -276,7 +287,7 @@ Page({
 
   onShareAppMessage: function(option) {
     var activity = this.data.activityInfo;
-    if (!activity || !activity._id) {
+    if (!activity || !activity._id || this.isLocalActivityId(activity._id)) {
       return { title: '咱们球场见', imageUrl: '/images/playground.jpg', path: '/pages/activity/activity' };
     }
     var query = sharePayload.buildShareQuery(activity, wx.getStorageSync(app.globalData.noteKey) || '');
@@ -410,8 +421,9 @@ Page({
     return ops;
   },
 
-  // 云端不可用时的只读兜底：从本地缓存取活动，返回是否命中
-  queryDataFromCache: function() {
+  // 云端不可用或本地未上云活动时的兜底：从本地缓存取活动，返回是否命中
+  // silent 为 true 表示本地活动本来就走本地，不提示「无法连接云端」
+  queryDataFromCache: function(silent) {
     var cachedActivities = localActivities.getLocalActivities();
     for (let i = 0; i < cachedActivities.length; i++) {
       let cachedActivity = cachedActivities[i];
@@ -426,11 +438,23 @@ Page({
         this.adjustUIItems(this);
         if (!this.data.publisher) this.renderPage(this, true);
         this.queryAndSetLoacation(this);
-        this.notify('warning', '当前无法连接云端，展示的是本地缓存');
+        if (!silent) this.notify('warning', '当前无法连接云端，展示的是本地缓存');
         return true;
       }
     }
     return false;
+  },
+
+  // 写操作返回完整名单（含 _openid 或 version）时说明已拿到管理视图，解除脱敏只读态，
+  // 否则从 manage 回退 get 后即使保存成功也无法继续管理其他成员
+  clearMaskedIfFull: function (saved) {
+    if (saved && (saved._openid || saved.version !== undefined)) {
+      this.data.maskedView = false;
+    }
+  },
+
+  isLocalActivityId: function (id) {
+    return String(id || '').indexOf('local_act_') === 0;
   },
 
   checkActivityExpired: function(_this) {
@@ -665,12 +689,14 @@ Page({
     this.data.activityInfo.updateTime = new Date().getTime();
     var memberOps = this.buildMemberOps(this.data.activityInfo);
     this.setData({ submitting: true, submitButtonText: '保存中...' });
-    var task = cloudActivities.isCloudReady()
+    var canUseCloud = cloudActivities.isCloudReady() && !this.isLocalActivityId(this.data.activityId);
+    var task = canUseCloud
       ? cloudActivities.update(this.data.activityInfo, { memberOps: memberOps })
       : Promise.resolve(localActivities.saveLocalActivity(this.data.activityInfo));
     task.then(function (saved) {
       _this.data.activityInfo = saved;
       _this.data.activityId = saved._id;
+      _this.clearMaskedIfFull(saved);
       _this.initMemberSnapshot(saved);
       _this.deleteNoneElementsInArray(_this);
       _this.decorateMembers(_this.data.activityInfo);
@@ -708,7 +734,8 @@ Page({
     }
     var that = this;
     var task;
-    var canUseCloud = cloudActivities.isCloudReady() && !this.data.publishNewActivity && !!this.data.activityId;
+    var canUseCloud = cloudActivities.isCloudReady() && !this.data.publishNewActivity && !!this.data.activityId
+      && !this.isLocalActivityId(this.data.activityId);
     if (canUseCloud) {
       task = isSignUp
         ? cloudActivities.signUp(this.data.activityId, name)
@@ -731,6 +758,7 @@ Page({
     }
     task.then(function (saved) {
       that.data.activityInfo = saved;
+      that.clearMaskedIfFull(saved);
       if (canUseCloud) that.initMemberSnapshot(saved);
       if (saved && saved._id) that.data.activityId = saved._id;
       that.deleteNoneElementsInArray(that);
@@ -772,12 +800,14 @@ Page({
           return;
         }
         if (name === member.content) return;
-        var canUseCloud = cloudActivities.isCloudReady() && !that.data.publishNewActivity && !!that.data.activityId;
+        var canUseCloud = cloudActivities.isCloudReady() && !that.data.publishNewActivity && !!that.data.activityId
+          && !that.isLocalActivityId(that.data.activityId);
         var task = canUseCloud
           ? cloudActivities.rename(that.data.activityId, name)
           : Promise.resolve(that.renameLocalMember(listKey, dataIndex, name));
         task.then(function (saved) {
           that.data.activityInfo = saved || that.data.activityInfo;
+          that.clearMaskedIfFull(saved);
           if (canUseCloud) that.initMemberSnapshot(saved);
           that.deleteNoneElementsInArray(that);
           that.decorateMembers(that.data.activityInfo);
@@ -828,7 +858,8 @@ Page({
       zIndex: 999
     }).then(() => {
       var task;
-      var canUseCloud = cloudActivities.isCloudReady() && !that.data.publishNewActivity && !!that.data.activityId;
+      var canUseCloud = cloudActivities.isCloudReady() && !that.data.publishNewActivity && !!that.data.activityId
+        && !that.isLocalActivityId(that.data.activityId);
       if (canUseCloud) {
         // 云端精确删一条：有 openid 按身份+姓名删，历史导入记录按姓名删（仅发布者）
         // 脱敏只读视图不带 openid，本人条目用当前身份补齐，避免被当成历史记录
@@ -852,6 +883,7 @@ Page({
       }
       task.then(function (saved) {
         that.data.activityInfo = saved;
+        that.clearMaskedIfFull(saved);
         if (canUseCloud) that.initMemberSnapshot(saved);
         if (saved && saved._id) that.data.activityId = saved._id;
         that.deleteNoneElementsInArray(that);

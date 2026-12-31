@@ -125,12 +125,25 @@ App({
         }
         // 云函数可调用即视为云端就绪；公开只读的 list 不依赖 openid
         that.globalData.cloudReady = true;
-        that.syncUserSettings();
-        that.importLocalOnce();
+        that.resumeAfterCloudReady();
       },
       fail: function (err) {
         console.warn('login cloud function not deployed yet:', err && err.errMsg);
       }
+    });
+  },
+
+  // 登录就绪后的启动同步：先补传登录前导入的备份（若有），再做设置同步与本地活动导入
+  resumeAfterCloudReady: function () {
+    var that = this;
+    var backupRestore = require('./common-js/backupRestore.js');
+    backupRestore.resumePendingRestore().then(function () {
+      that.syncUserSettings();
+      that.importLocalOnce();
+    }).catch(function (err) {
+      console.warn('resume pending restore failed:', err);
+      that.syncUserSettings();
+      that.importLocalOnce();
     });
   },
 

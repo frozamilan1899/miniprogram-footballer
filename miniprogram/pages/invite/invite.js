@@ -125,6 +125,13 @@ Page({
       that.applyCloud(activity);
       settle();
     }).catch(function () {
+      if (that.didLoadCloud) {
+        // 已成功加载过实时数据：再次刷新失败时保留实时页面与报名入口，不降级成快照
+        that.setData({ loading: false });
+        wx.showToast({ title: '刷新失败', icon: 'none' });
+        settle();
+        return;
+      }
       // 有快照时保留快照展示；无快照时判定邀请失效
       if (!that.data.subject) {
         that.setData({ loading: false, invalid: true });

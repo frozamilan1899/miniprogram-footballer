@@ -206,6 +206,13 @@ Page({
       if (seq !== that.data.requestSeq) return;
       var items = (res && res.items) || [];
       var merged = replace ? items : (that.data.activities || []).concat(items);
+      if (replace) {
+        // 登录就绪后尚未上云的本地活动（local_act_）在首页继续展示，避免导入完成前/失败时整批消失
+        var pendingLocal = localActivities.getLocalActivities().filter(function (a) {
+          return a && String(a._id || '').indexOf('local_act_') === 0;
+        });
+        if (pendingLocal.length) merged = pendingLocal.concat(merged);
+      }
       // 翻页期间排序可能因他人报名而变化，按 _id 去重避免同一活动重复出现
       var seen = {};
       merged = merged.filter(function (a) {
@@ -270,6 +277,23 @@ Page({
     this.loadActivitiesPage(this.data.loadedCount, false);
   },
 
+  // 筛选下当前已加载 0 条但云端还有更多（例如到自动补页上限）时，手动继续加载下一页
+  onContinueLoad: function () {
+    if (this.data.selecting || this.data.loading || !this.data.hasMoreActivities) return;
+    this._fillPages = 0;
+    this.loadActivitiesPage(this.data.loadedCount, false);
+  },
+
+  // 丢弃仍在途的列表请求：进入多选、开始批量删除时调用，
+  // 避免旧响应回来后清空选中态，或把刚删除的活动重新合并回列表
+  discardPendingList: function () {
+    this.data.requestSeq = (this.data.requestSeq || 0) + 1;
+    if (this.data.loading) {
+      this.data.loading = false;
+      this.setData({ loading: false });
+    }
+  },
+
   onFilterTap: function (e) {
     // 多选态下筛选栏隐藏，避免状态切换造成选中项不可见仍被删除
     if (this.data.selecting) return;
@@ -282,6 +306,8 @@ Page({
   },
 
   enterSelect: function () {
+    // 进入多选前丢弃在途请求：旧响应回来执行 decorateActivities 会把刚勾选的 selected 清空
+    this.discardPendingList();
     var list = this.data.activities || [];
     for (var i = 0; i < list.length; i++) {
       if (list[i]) list[i].selected = false;
@@ -353,6 +379,8 @@ Page({
       that._confirmingDelete = false;
       if (that._deleting) return;
       that._deleting = true;
+      // 删除期间丢弃在途列表请求，避免旧响应把刚删掉的活动重新合并回列表
+      that.discardPendingList();
       wx.showLoading({ title: '删除中...' });
       return that.batchRemoveIds(ids).then(function (res) {
         that._deleting = false;
@@ -443,7 +471,12 @@ Page({
     this._fillPages = 0;
     this.setData({ selecting: false, filter: backFilter });
     this.refreshVisible();
-    this.maybeFillFiltered();
+    if (!(this.data.activities || []).length && this.data.hasMoreActivities) {
+      // 已加载的活动被全部删光且云端还有更多：重新拉第一页，避免列表空白且无任何加载提示
+      this.loadActivitiesPage(0, true);
+    } else {
+      this.maybeFillFiltered();
+    }
     if (failedCount > 0) {
       this.notify('warning', removedCount > 0
         ? '已删除 ' + removedCount + ' 场，' + failedCount + ' 场删除失败，请重试'
@@ -560,7 +593,9 @@ Page({
       wx.showLoading({
         title: '删除中...',
       });
-      var task = cloudActivities.isCloudReady()
+      // local_act_ 尚未上云，永远只删本地，不能拿它当云端 ID 调 remove
+      var isLocalActivity = String(activityInfo._id || '').indexOf('local_act_') === 0;
+      var task = (!isLocalActivity && cloudActivities.isCloudReady())
         ? cloudActivities.remove(activityInfo._id)
         : Promise.resolve(localActivities.deleteLocalActivity(activityInfo._id));
       task.then(function () {

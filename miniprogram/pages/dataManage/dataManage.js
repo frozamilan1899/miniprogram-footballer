@@ -1,7 +1,6 @@
 const app = getApp();
 const localSettings = require('../../common-js/localSettings.js');
 const cloudActivities = require('../../common-js/cloudActivities.js');
-const cloudUserSettings = require('../../common-js/cloudUserSettings.js');
 
 Page({
   syncAppGlobal: function () {
@@ -97,45 +96,33 @@ Page({
                   wx.showToast({ title: '导入失败', icon: 'none' });
                   return;
                 }
-                // 同步配置上云，避免进入「我的」页时被云端旧设置覆盖
+                // 无论云端是否就绪都先记下待补传标记：云端就绪时立即执行，未就绪或失败时
+                // 等登录成功后由 backupRestore.resumePendingRestore 自动补传，成功后清除标记
+                localSettings.savePendingRestore(backupActivities);
+                const finishLocalOnly = function () {
+                  that.syncAppGlobal();
+                  wx.showToast({ title: '已恢复本地数据，联网后自动同步云端', icon: 'none' });
+                };
                 const finish = function (restoredCount) {
                   that.syncAppGlobal();
                   const extra = restoredCount > 0 ? '，已重新上传 ' + restoredCount + ' 场活动' : '';
                   wx.showToast({ title: '数据已恢复' + extra, icon: 'success' });
                 };
-                const syncActivities = function () {
-                  if (!cloudActivities.isCloudReady()) return Promise.resolve(0);
-                  // 云端已不存在的「我发布的」活动重新上云；云端仍存在的以云端为准
-                  return cloudActivities.restoreActivitiesFromBackup(backupActivities)
-                    .then(function (saved) { return (saved && saved.length) || 0; })
-                    .catch(function (err) {
-                      console.warn('restore activities failed:', err);
-                      return -1;
-                    });
-                };
                 if (cloudActivities.isCloudReady()) {
+                  const backupRestore = require('../../common-js/backupRestore.js');
                   wx.showLoading({ title: '恢复中...' });
-                  const settingsTask = cloudUserSettings.saveSettings({
-                    nameNote: wx.getStorageSync('footballer_name_note') || '',
-                    locations: wx.getStorageSync('footballer_locations') || [],
-                    preferences: localSettings.getPreferences()
-                  }).then(function () { return true; }).catch(function (err) {
-                    console.warn('sync restored settings to cloud failed:', err);
-                    return false;
-                  });
-                  const activitiesTask = syncActivities();
-                  Promise.all([settingsTask, activitiesTask]).then(function (results) {
+                  backupRestore.resumePendingRestore().then(function (res) {
                     wx.hideLoading();
-                    if (!results[0]) {
-                      wx.showToast({ title: '配置同步失败', icon: 'none' });
-                    } else if (results[1] < 0) {
-                      wx.showToast({ title: '活动恢复失败，请重试', icon: 'none' });
-                    } else {
-                      finish(results[1]);
-                    }
+                    finish((res && res.restoredCount) || 0);
+                  }).catch(function (err) {
+                    wx.hideLoading();
+                    console.warn('resume pending restore failed:', err);
+                    // 本地已恢复，标记保留：下次启动登录就绪后自动重试补传
+                    that.syncAppGlobal();
+                    wx.showToast({ title: '本地已恢复，云端同步失败，稍后自动重试', icon: 'none' });
                   });
                 } else {
-                  finish(0);
+                  finishLocalOnly();
                 }
               }
             });

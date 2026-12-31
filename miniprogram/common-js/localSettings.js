@@ -15,6 +15,27 @@ const BACKUP_KEYS = [
   'footballer_preferences'
 ];
 
+// 待补传云端备份（登录未就绪时导入的备份）：等 cloudReady 后再把恢复的数据同步到云端
+const PENDING_RESTORE_KEY = 'footballer_pending_restore';
+
+function getPendingRestore() {
+  const pending = wx.getStorageSync(PENDING_RESTORE_KEY);
+  return (pending && typeof pending === 'object') ? pending : null;
+}
+
+function savePendingRestore(activities) {
+  const payload = {
+    createdAt: Date.now(),
+    activities: Array.isArray(activities) ? activities : []
+  };
+  wx.setStorageSync(PENDING_RESTORE_KEY, payload);
+  return payload;
+}
+
+function clearPendingRestore() {
+  wx.removeStorageSync(PENDING_RESTORE_KEY);
+}
+
 function getPreferences() {
   const saved = wx.getStorageSync(PREFERENCES_KEY);
   if (!saved || typeof saved !== 'object') {
@@ -62,6 +83,11 @@ function applyBackupData(data) {
   if (!data || typeof data !== 'object' || !data.storage || typeof data.storage !== 'object') {
     return false;
   }
+  // 先清空所有可备份的本地项再写入：备份里缺失的项（例如备份时已清空备注或没有常用位置）
+  // 必须回到默认值，不能沿用导入前的旧值，否则导入后仍显示旧数据并覆盖云端
+  BACKUP_KEYS.forEach(function (key) {
+    wx.removeStorageSync(key);
+  });
   Object.keys(data.storage).forEach(function (key) {
     if (BACKUP_KEYS.indexOf(key) !== -1) {
       wx.setStorageSync(key, data.storage[key]);
@@ -74,6 +100,7 @@ function clearAllLocalData() {
   BACKUP_KEYS.forEach(function (key) {
     wx.removeStorageSync(key);
   });
+  wx.removeStorageSync(PENDING_RESTORE_KEY);
 }
 
 module.exports = {
@@ -82,5 +109,8 @@ module.exports = {
   getDefaultVenueLocation: getDefaultVenueLocation,
   getBackupData: getBackupData,
   applyBackupData: applyBackupData,
-  clearAllLocalData: clearAllLocalData
+  clearAllLocalData: clearAllLocalData,
+  getPendingRestore: getPendingRestore,
+  savePendingRestore: savePendingRestore,
+  clearPendingRestore: clearPendingRestore
 };

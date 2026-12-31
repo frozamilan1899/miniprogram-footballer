@@ -27,7 +27,8 @@ Page({
 
   setNameNoteInput: function (event) {
     var inputStr = event.detail && event.detail.value !== undefined ? event.detail.value : event.detail;
-    var nameNote = (inputStr && inputStr.length > 0) ? util.trim(inputStr) : '';
+    // 输入过程中保留原样（允许姓名中的空格），只在保存时 trim
+    var nameNote = (inputStr && inputStr.length > 0) ? String(inputStr) : '';
     if (nameNote.length > 20) {
       this.notify('danger', '备注不能超过 20 个字或字符');
       var old = this.data.nameNote;
@@ -69,17 +70,17 @@ Page({
 
   saveAndNaviback: function() {
     if (this.data.saving) return;
-    if ('' === this.data.nameNote) {
+    var note = util.trim(this.data.nameNote);
+    if ('' === note) {
       this.notify('danger', '请填写名称备注');
       return;
     }
-    if (this.data.nameNote.length > 20) {
+    if (note.length > 20) {
       this.notify('danger', '备注不能超过 20 个字或字符');
       return;
     }
 
     const that = this;
-    const note = this.data.nameNote;
     this.setData({ saving: true });
     cloudUserSettings.saveField('nameNote', note).then(function () {
       that.setData({ saving: false });

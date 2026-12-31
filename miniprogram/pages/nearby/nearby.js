@@ -115,7 +115,9 @@ Page({
     }).catch(function (err) {
       if (seq !== that.data.requestSeq) return;
       console.warn('load nearby activities failed:', err);
-      if (replace) {
+      var hasExisting = (that.data.displayActivities || []).length > 0;
+      if (replace && !hasExisting) {
+        // 首次加载 / 切换筛选且当前确实没有列表可展示：进入失败态，允许重新加载
         that.data.displayActivities = [];
         that.setData({
           displayActivities: [],
@@ -125,11 +127,13 @@ Page({
           loading: false,
           loadError: true
         });
+        wx.showToast({ title: '加载失败', icon: 'none' });
       } else {
+        // 已有列表（下拉刷新、上拉加载失败）保留旧数据，避免误以为附近活动被清空
         that.setData({ loading: false });
+        wx.showToast({ title: replace ? '刷新失败' : '加载失败', icon: 'none' });
       }
       wx.stopPullDownRefresh();
-      wx.showToast({ title: replace ? '加载失败' : '刷新失败', icon: 'none' });
     });
   },
 

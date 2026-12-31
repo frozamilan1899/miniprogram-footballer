@@ -47,6 +47,9 @@ function readLocal(field) {
 // 从云端拉取并刷新本地缓存；云端首次为空时把本地设置上传作为初始数据
 function syncFromCloud() {
   return enqueue(function () {
+    // 本地有尚未补传的备份恢复数据：跳过云端覆盖，避免恢复的配置被云端旧值冲掉，
+    // 补传由 backupRestore.resumePendingRestore 在登录就绪后完成
+    if (localSettings.getPendingRestore()) return null;
     return call('get').then(function (data) {
       if (!data) {
         const localPayload = {
