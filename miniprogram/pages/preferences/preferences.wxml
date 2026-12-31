@@ -30,6 +30,6 @@
   </view>
 
   <view class="bottom-bar">
-    <button class="submit-btn" bindtap="savePreferences">保存设置</button>
+    <button class="submit-btn" disabled="{{saving}}" bindtap="savePreferences">{{saving ? '保存中...' : '保存设置'}}</button>
   </view>
 </view>

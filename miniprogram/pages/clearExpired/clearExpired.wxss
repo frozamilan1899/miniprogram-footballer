@@ -9,10 +9,25 @@
 }
 
 .group-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
   padding: var(--space-md) var(--space-md) var(--space-sm);
   font-size: 28rpx;
   line-height: 40rpx;
   color: #888888;
+}
+
+.group-title__hint {
+  font-size: 24rpx;
+  line-height: 34rpx;
+  color: #B0B0B0;
+  animation: clear-stat-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes clear-stat-pulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
 }
 
 .menu-card {

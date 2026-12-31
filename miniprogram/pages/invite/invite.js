@@ -112,7 +112,7 @@ Page({
       return;
     }
     this.cloudLoading = true;
-    if (showLoading) that.setData({ loading: true });
+    that.setData({ loading: true });
     var settle = function () {
       that.cloudLoading = false;
       if (that.cloudPending) {
@@ -122,16 +122,14 @@ Page({
     };
     cloudActivities.get(id).then(function (activity) {
       that.didLoadCloud = true;
-      that.setData({ loading: false });
       that.applyCloud(activity);
       settle();
     }).catch(function () {
-      that.setData({ loading: false });
       // 有快照时保留快照展示；无快照时判定邀请失效
       if (!that.data.subject) {
-        that.setData({ invalid: true });
+        that.setData({ loading: false, invalid: true });
       } else {
-        that.setData({ sourceText: '来自分享卡片快照' });
+        that.setData({ loading: false, sourceText: '来自分享卡片快照' });
       }
       settle();
     });
@@ -139,7 +137,7 @@ Page({
 
   applyCloud: function (activity) {
     if (!activity || !activity.time) {
-      this.setData({ invalid: true });
+      this.setData({ invalid: true, loading: false });
       return;
     }
     var formatted = sharePayload.formatTime(activity.time);
@@ -153,6 +151,7 @@ Page({
     var myStatus = activity.myStatus || '';
     this.setData({
       invalid: false,
+      loading: false,
       activityId: activity._id || this.data.activityId,
       sourceText: '实时云端数据',
       subject: util.shortSubject(activity.subject, 20),

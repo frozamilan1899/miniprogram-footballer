@@ -8,6 +8,23 @@
     </view>
 
     <block wx:else>
+      <view wx:if="{{loading && !subject}}" class="invite-loading">
+        <view class="invite-skeleton">
+          <view class="invite-skeleton__header"></view>
+          <view class="invite-skeleton__body">
+            <view class="invite-skeleton__line invite-skeleton__line--title"></view>
+            <view class="invite-skeleton__line invite-skeleton__line--main"></view>
+            <view class="invite-skeleton__line invite-skeleton__line--sub"></view>
+          </view>
+        </view>
+        <view class="invite-skeleton invite-skeleton--small">
+          <view class="invite-skeleton__line invite-skeleton__line--main"></view>
+          <view class="invite-skeleton__line invite-skeleton__line--sub"></view>
+        </view>
+        <view class="invite-loading__text">正在加载邀请信息…</view>
+      </view>
+
+      <block wx:else>
       <view class="invite-card">
         <view class="invite-card__header">
           <text class="invite-card__dot">● 好友邀请你踢球</text>
@@ -39,6 +56,8 @@
         </view>
       </view>
 
+      <view wx:if="{{loading}}" class="invite-syncing">实时名单同步中…</view>
+
       <view class="member-card" wx:if="{{signUpList.length || askForLeaveList.length}}">
         <view class="member-card__title">实时名单</view>
         <view class="member-card__row" wx:if="{{signUpList.length}}">
@@ -60,6 +79,7 @@
         <view class="info-card__desc" wx:if="{{sourceText == '实时云端数据'}}">名单实时同步，报名或请假后所有球友立即可见。</view>
         <view class="info-card__desc" wx:else>当前展示分享时的内容快照，暂不支持在线报名；联网后会自动加载实时名单。</view>
       </view>
+      </block>
     </block>
 
     <view class="bottom-bar">

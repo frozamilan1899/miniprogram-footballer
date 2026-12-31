@@ -59,14 +59,6 @@ async function getById(id) {
   return res.data
 }
 
-// 读取活动，文档不存在时返回 null。
-// 默认 db 的 doc.get() 在文档不存在时会抛错，只适合「存在才继续」的路径；
-// 批量删除需要把「已不存在」当成已清理，不能靠 catch 兜（会把真实失败也吞成不存在）。
-async function findById(id) {
-  const res = await txDb.collection('activities').doc(id).get()
-  return (res && res.data) || null
-}
-
 // 事务内读-改-写单个活动文档，避免少量并发报名/请假/订阅时名单与订阅名额互相覆盖。
 // compute 返回 { patch } 表示更新，{ remove: true } 表示删除；返回 fail(...) 等无操作结果表示回滚；返回 null 表示文档不存在。
 // 事务冲突时自动重试，最多 4 次；足迹与通知在事务提交后再处理。
@@ -924,7 +916,8 @@ async function removeMemberAction(event, openid) {
   return ok(toWriteView(result.saved, openid))
 }
 
-// 批量删除自己发布的活动（清理已结束活动用）：一次调用删多场，静默不发通知
+// 批量删除自己发布的活动：一次调用删多场，通知口径与单条删除 removeAction 一致——
+// 只有未开球的活动才消费 subscribedForCancel 并给订阅者发「活动取消」，已开球 / 已结束静默。
 // 只删 _openid === openid 的活动，他人活动一律跳过；返回实际删除的 id 列表
 async function removeBatchAction(event, openid) {
   const ids = Array.isArray(event.ids)
@@ -934,20 +927,33 @@ async function removeBatchAction(event, openid) {
 
   const removed = []
   const failed = []
+  const notices = []
   for (const id of ids) {
     try {
-      const existing = await findById(id)
-      if (!existing) {
+      // 与单条删除保持一致：在事务内读-删活动并消费取消通知名额，避免并发订阅/删除丢通知
+      const result = await withActivityTransaction(id, function (existing) {
+        if (existing._openid !== openid) return fail('只有发布者可以删除活动')
+        const started = isActivityLocked(existing, Date.now())
+        const consume = started ? null : consumeSubscription(existing, 'cancel', null)
+        return {
+          remove: true,
+          existing: existing,
+          targets: consume ? consume.targets : []
+        }
+      })
+      if (!result) {
         // 已被删除：视为已清理，前端无需再处理
         removed.push(id)
         continue
       }
-      if (existing._openid !== openid) {
+      if (result.ok === false) {
         failed.push(id)
         continue
       }
-      await activities.doc(id).remove()
       removed.push(id)
+      if (result.targets && result.targets.length) {
+        notices.push({ existing: result.existing, targets: result.targets })
+      }
       try {
         await removeFootprint(openid, id)
       } catch (err) {
@@ -956,6 +962,14 @@ async function removeBatchAction(event, openid) {
     } catch (err) {
       console.warn('remove activity failed:', id, err && (err.errCode || err.message))
       failed.push(id)
+    }
+  }
+  // 全部删除完成后再统一发通知；sendTargets 内部单条失败只记日志，不影响删除结果
+  for (const notice of notices) {
+    try {
+      await sendTargets(notice.existing, 'cancel', '', notice.targets)
+    } catch (err) {
+      console.warn('send cancel notice failed:', err && (err.errCode || err.message))
     }
   }
   return ok({ removed: removed, failed: failed })

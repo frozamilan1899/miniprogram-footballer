@@ -345,3 +345,75 @@
 .bottom-bar__actions + .bottom-bar__home {
   margin-top: 12rpx;
 }
+
+.invite-loading {
+  padding: var(--space-md) var(--space-md) 0;
+}
+
+.invite-skeleton {
+  margin-bottom: var(--space-md);
+  background: #FFFFFF;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.invite-skeleton__header {
+  height: 108rpx;
+  background: #E8F8EE;
+}
+
+.invite-skeleton__body {
+  padding: 28rpx var(--space-md);
+}
+
+.invite-skeleton--small {
+  padding: 28rpx var(--space-md);
+}
+
+.invite-skeleton__line {
+  height: 24rpx;
+  margin-bottom: 16rpx;
+  background: #EDEDED;
+  border-radius: 12rpx;
+  animation: invite-pulse 1.2s ease-in-out infinite;
+}
+
+.invite-skeleton__line--title {
+  width: 52%;
+  height: 34rpx;
+}
+
+.invite-skeleton__line--main {
+  width: 78%;
+}
+
+.invite-skeleton__line--sub {
+  width: 56%;
+  margin-bottom: 0;
+}
+
+.invite-skeleton--small .invite-skeleton__line--main {
+  width: 46%;
+}
+
+.invite-loading__text {
+  padding: 8rpx 0 16rpx;
+  text-align: center;
+  font-size: 24rpx;
+  line-height: 34rpx;
+  color: #999999;
+}
+
+.invite-syncing {
+  margin: 16rpx var(--space-md) 0;
+  text-align: center;
+  font-size: 22rpx;
+  line-height: 32rpx;
+  color: #999999;
+  animation: invite-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes invite-pulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}

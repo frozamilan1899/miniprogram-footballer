@@ -36,6 +36,7 @@ Page({
     },
     publishNewActivity: true,
     submitButtonText: '发布活动',
+    submitting: false,
     pendingLocationFromPicker: false,
     // 用户已明确选定场地（常用位置选点 / 已保存活动）后，异步定位结果不得再覆盖场地坐标
     locationChosen: false,
@@ -483,10 +484,12 @@ Page({
       _this.data.publisher = false;
       _this.renderPage(_this, true);
     }
-    // 若本场活动已过期将部分控件设置为不可用
+    // 开球后（进行中 / 已结束）控件均置为不可用；只有已结束才提示过期，进行中不提示
     if (_this.data.expired) {
       _this.renderPage(_this, true);
-      _this.notify('warning', '活动已过期');
+      if (!_this.data.inProgress) {
+        _this.notify('warning', '活动已过期');
+      }
     }
     _this.decorateMembers(_this.data.activityInfo);
   },
@@ -586,6 +589,7 @@ Page({
   },
 
   submitActivityInfo: function() {
+    if (this.data.submitting) return;
     if (!this.guardEditable()) return;
     // 活动信息发布或者追加
     if (this.checkRequiredItem()) {
@@ -612,6 +616,7 @@ Page({
     }
     this.data.activityInfo.updateTime = new Date().getTime();
     var that = this;
+    this.setData({ submitting: true, submitButtonText: '发布中...' });
     var task = cloudActivities.isCloudReady()
       ? cloudActivities.create(this.data.activityInfo)
       : Promise.resolve(localActivities.saveLocalActivity(this.data.activityInfo));
@@ -628,6 +633,7 @@ Page({
       that.refreshListPage();
       that.delayToHomePage(that);
     }).catch(function (err) {
+      that.setData({ submitting: false, submitButtonText: '发布活动' });
       that.notify('warning', '发布失败：' + (err && err.message ? err.message : '请重试'));
     });
   },
@@ -658,6 +664,7 @@ Page({
     var _this = this;
     this.data.activityInfo.updateTime = new Date().getTime();
     var memberOps = this.buildMemberOps(this.data.activityInfo);
+    this.setData({ submitting: true, submitButtonText: '保存中...' });
     var task = cloudActivities.isCloudReady()
       ? cloudActivities.update(this.data.activityInfo, { memberOps: memberOps })
       : Promise.resolve(localActivities.saveLocalActivity(this.data.activityInfo));
@@ -675,6 +682,7 @@ Page({
       _this.refreshListPage();
       _this.delayToHomePage(_this);
     }).catch(function (err) {
+      _this.setData({ submitting: false, submitButtonText: '保存修改' });
       _this.notify('warning', '保存失败：' + (err && err.message ? err.message : '请重试'));
     });
   },

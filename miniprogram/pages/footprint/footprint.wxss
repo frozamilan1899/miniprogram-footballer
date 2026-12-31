@@ -164,4 +164,10 @@
 .footprint-value--pending,
 .stats-num--pending {
   color: #C8C8C8;
+  animation: footprint-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes footprint-pulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.95; }
 }

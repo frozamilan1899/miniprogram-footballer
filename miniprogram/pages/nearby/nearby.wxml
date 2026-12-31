@@ -5,6 +5,15 @@
       <view class="filter-pill {{option2Value !== 'a' ? 'filter-pill--active' : ''}}" bindtap="onTimeTap">{{timeLabel}}</view>
     </view>
 
+    <view wx:if="{{loading && !displayActivities.length}}" class="nearby-loading">
+      <view class="nearby-skeleton" wx:for="{{[1, 2, 3]}}" wx:key="*this">
+        <view class="nearby-skeleton__line nearby-skeleton__line--title"></view>
+        <view class="nearby-skeleton__line nearby-skeleton__line--main"></view>
+        <view class="nearby-skeleton__line nearby-skeleton__line--sub"></view>
+      </view>
+      <view class="nearby-loading__text">正在加载附近活动…</view>
+    </view>
+
     <view wx:if="{{displayActivities.length}}" class="list-header">
       <text class="list-header__title">附近活动</text>
       <text class="list-header__count">已加载 {{displayActivities.length}} 场</text>
@@ -36,13 +45,13 @@
       {{hasMoreActivities ? '上拉加载更多' : '没有更多活动了'}}
     </view>
 
-    <view wx:if="{{!displayActivities.length && dataLoaded}}" class="empty-state">
+    <view wx:if="{{!loading && !displayActivities.length && dataLoaded}}" class="empty-state">
       <view class="empty-state__icon">
         <view class="empty-state__inner"></view>
       </view>
-      <view class="empty-state__title">暂无附近活动</view>
-      <view class="empty-state__desc">其他球友发布的活动会显示在这里</view>
-      <view class="empty-state__btn" bindtap="onRefreshTap">刷新看看</view>
+      <view class="empty-state__title">{{loadError ? '加载失败' : '暂无附近活动'}}</view>
+      <view class="empty-state__desc">{{loadError ? '网络或定位异常，请稍后再试' : '其他球友发布的活动会显示在这里'}}</view>
+      <view class="empty-state__btn" bindtap="onRefreshTap">{{loadError ? '重新加载' : '刷新看看'}}</view>
     </view>
 
     <view class="nearby-note">仅展示 50km 内的同城活动</view>

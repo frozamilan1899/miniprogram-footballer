@@ -12,7 +12,8 @@ Page({
     expectedCountText: '未设置',
     useFirstLocationAsDefault: false,
     venueText: '不设置',
-    locationCount: 0
+    locationCount: 0,
+    saving: false
   },
 
   onLoad: function () {
@@ -99,11 +100,13 @@ Page({
   },
 
   savePreferences: function () {
+    if (this.data.saving) return;
     const prefs = {
       defaultDuration: this.data.defaultDuration,
       defaultExpectedCount: this.data.defaultExpectedCount,
       useFirstLocationAsDefault: this.data.useFirstLocationAsDefault
     };
+    this.setData({ saving: true });
     cloudUserSettings.saveField('preferences', prefs).then(function () {
       wx.showToast({ title: '设置已保存', icon: 'success' });
       setTimeout(function () {
@@ -112,6 +115,7 @@ Page({
     }).catch(function (err) {
       console.warn('save preferences failed:', err);
       wx.showToast({ title: '保存失败，请重试', icon: 'none' });
-    });
+      this.setData({ saving: false });
+    }.bind(this));
   }
 });

@@ -97,3 +97,8 @@
 .submit-btn::after {
   border: none;
 }
+
+.submit-btn[disabled] {
+  background: #7FD8A6;
+  color: #FFFFFF;
+}

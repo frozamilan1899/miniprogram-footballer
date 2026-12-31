@@ -1,14 +1,20 @@
+var SLOT_MS = 30 * 60 * 1000;
+
+function nextSlotTime() {
+  var now = getDate().getTime();
+  var offset = now % SLOT_MS;
+  return offset === 0 ? now : now - offset + SLOT_MS;
+}
+
 function displayDate(matchTime) {
-  var displayDate = getDate().getTime();
   if (matchTime) {
-    displayDate = matchTime;
+    return matchTime;
   }
-  console.log(displayDate);
-  return displayDate;
+  return nextSlotTime();
 }
 
 function minDate() {
-  return getDate().getTime();
+  return nextSlotTime();
 }
 
 module.exports = {

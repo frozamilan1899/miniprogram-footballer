@@ -30,9 +30,9 @@
         </view>
       </view>
 
-      <view class="field-block">
+      <view class="field-block field-block--inline" bindtap="showTimePicker">
         <view class="field-label">日期时间<text wx:if="{{!expired && publisher}}" class="field-required">*</text></view>
-        <view class="field-value field-value--left {{expired ? 'field-value--muted' : ''}}" bindtap="showTimePicker">{{activityInfo.showTime || '选取活动时间'}}{{expired ? '' : ' ›'}}</view>
+        <view class="field-value {{expired || !activityInfo.showTime ? 'field-value--muted' : 'field-value--green'}}">{{activityInfo.showTime || '选取活动时间'}}{{expired ? '' : ' ›'}}</view>
       </view>
 
       <view class="field-block field-block--inline">
@@ -102,7 +102,7 @@
 
     <view hidden="{{expired}}" class="bottom-bar">
       <view class="bottom-bar__row {{publisher ? '' : 'bottom-bar__row--single'}}">
-        <button wx:if="{{publisher}}" class="submit-btn" bindtap="submitActivityInfo">{{submitButtonText}}</button>
+        <button wx:if="{{publisher}}" class="submit-btn" disabled="{{submitting}}" bindtap="submitActivityInfo">{{submitButtonText}}</button>
         <button class="share-btn" disabled="{{publishNewActivity}}" open-type="share">{{publishNewActivity ? '发布后可转发' : '转发活动'}}</button>
       </view>
     </view>

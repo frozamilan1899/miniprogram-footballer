@@ -1,6 +1,15 @@
 <view class="container">
   <view class="page-body">
-    <view wx:if="{{!dataLoaded && !loadError}}" class="loading-tip">加载中…</view>
+    <view wx:if="{{!dataLoaded && !loadError}}" class="record-loading">
+      <view class="record-skeleton" wx:for="{{[1, 2, 3]}}" wx:key="*this">
+        <view class="record-skeleton__body">
+          <view class="record-skeleton__line record-skeleton__line--title"></view>
+          <view class="record-skeleton__line record-skeleton__line--desc"></view>
+        </view>
+        <view class="record-skeleton__pill"></view>
+      </view>
+      <view class="record-loading__text">正在加载参与记录…</view>
+    </view>
     <view wx:elif="{{loadError && !records.length}}" class="empty-tip" bindtap="onRetry">加载失败，点击重试</view>
 
     <view wx:if="{{records.length}}" class="list-header">

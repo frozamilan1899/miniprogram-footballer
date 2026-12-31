@@ -84,6 +84,8 @@
 
 .field-block--inline .field-label {
   margin-bottom: 0;
+  flex-shrink: 0;
+  margin-right: 24rpx;
 }
 
 .field-block--last::after {
@@ -107,11 +109,7 @@
   line-height: 46rpx;
   color: #191919;
   text-align: right;
-}
-
-.field-value--left {
-  text-align: left;
-  color: #888888;
+  white-space: nowrap;
 }
 
 .field-value--green {
@@ -346,6 +344,11 @@
   background: #07C160;
   color: #FFFFFF;
   font-size: 32rpx;
+}
+
+.submit-btn[disabled] {
+  background: #7FD8A6;
+  color: #FFFFFF;
 }
 
 .share-btn {

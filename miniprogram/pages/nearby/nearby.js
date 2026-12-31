@@ -28,6 +28,8 @@ Page({
     option2Value: 'a',
     currentCoordinate: userLocation.getFallbackCoordinate(),
     dataLoaded: false,
+    loading: true,
+    loadError: false,
     locationReady: false,
     requestSeq: 0
   },
@@ -35,7 +37,6 @@ Page({
   onLoad: function () {
     this.data.locationReady = false;
     this.getCurrentCoordinate(this);
-    this.data.dataLoaded = true;
   },
 
   onShow: function () {
@@ -63,7 +64,7 @@ Page({
   },
 
   onReachBottom: function () {
-    if (!this.data.hasMoreActivities) return;
+    if (this.data.loading || !this.data.hasMoreActivities) return;
     this.loadNearbyActivities(this.data.displayActivities.length, false);
   },
 
@@ -73,6 +74,9 @@ Page({
     var distance = this.convertOption1ValueToRealData(this.data.option1Value);
     var intervalTime = this.convertOption2ValueToRealData(this.data.option2Value);
     var coord = this.data.currentCoordinate;
+    if (replace) {
+      this.setData({ loading: true, loadError: false });
+    }
     return cloudActivities.nearby({
       skip: skip || 0,
       limit: 20,
@@ -103,7 +107,9 @@ Page({
         displayActivities: merged,
         visibleActivities: merged,
         hasMoreActivities: !!(res && res.hasMore),
-        dataLoaded: true
+        dataLoaded: true,
+        loading: false,
+        loadError: false
       });
       wx.stopPullDownRefresh();
     }).catch(function (err) {
@@ -111,10 +117,19 @@ Page({
       console.warn('load nearby activities failed:', err);
       if (replace) {
         that.data.displayActivities = [];
-        that.setData({ displayActivities: [], visibleActivities: [], hasMoreActivities: false, dataLoaded: true });
+        that.setData({
+          displayActivities: [],
+          visibleActivities: [],
+          hasMoreActivities: false,
+          dataLoaded: true,
+          loading: false,
+          loadError: true
+        });
+      } else {
+        that.setData({ loading: false });
       }
       wx.stopPullDownRefresh();
-      wx.showToast({ title: '刷新失败', icon: 'none' });
+      wx.showToast({ title: replace ? '加载失败' : '刷新失败', icon: 'none' });
     });
   },
 
@@ -149,12 +164,14 @@ Page({
   distanceChanged: function (value) {
     this.data.option1Value = value.detail;
     this.data.displayActivities = [];
+    this.setData({ displayActivities: [], visibleActivities: [], loading: true });
     if (this.data.locationReady) this.loadNearbyActivities(0, true);
   },
 
   intervalTimeChanged: function (value) {
     this.data.option2Value = value.detail;
     this.data.displayActivities = [];
+    this.setData({ displayActivities: [], visibleActivities: [], loading: true });
     if (this.data.locationReady) this.loadNearbyActivities(0, true);
   },
 

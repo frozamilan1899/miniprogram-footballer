@@ -1,12 +1,15 @@
 <view class="container">
   <view class="page-body">
-    <view class="group-title">清理数据</view>
+    <view class="group-title">
+      <text>清理数据</text>
+      <text wx:if="{{!statsLoaded}}" class="group-title__hint">同步中…</text>
+    </view>
     <view class="menu-card">
       <view class="menu-item" bindtap="clearExpired">
         <view class="menu-item__body">
           <view class="menu-item__title">清理已结束活动</view>
         </view>
-        <text class="menu-item__count">{{stats.expired}} 场</text>
+        <text class="menu-item__count">{{statsLoaded ? (stats.expired + ' 场') : '—'}}</text>
       </view>
     </view>
 

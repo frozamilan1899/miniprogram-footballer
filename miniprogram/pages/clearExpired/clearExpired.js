@@ -24,7 +24,8 @@ Page({
   data: {
     stats: {
       expired: 0
-    }
+    },
+    statsLoaded: false
   },
 
   onShow: function () {
@@ -41,7 +42,7 @@ Page({
     const expired = cloudActivities.readCache().filter(function (a) {
       return isOwnActivity(a) && isExpired(a, now);
     }).length;
-    this.setData({ stats: { expired: expired } });
+    this.setData({ stats: { expired: expired }, statsLoaded: true });
   },
 
   syncAppGlobal: function (resetIdentity) {
