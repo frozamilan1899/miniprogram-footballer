@@ -181,6 +181,12 @@ function applyMemberOps(existing, ops, openid) {
   return { signUpList: signUpList, askForLeaveList: askForLeaveList }
 }
 
+// 「今年」按北京时间（UTC+8）取年份：云函数运行在 UTC，直接用本地年份会让
+// 元旦凌晨（北京时间 0:00-8:00）开球的活动被算到上一年
+function beijingYear(ts) {
+  return new Date(Number(ts || 0) + 8 * 3600 * 1000).getUTCFullYear()
+}
+
 // 与前端三态口径一致：开球时刻起（进行中 / 已结束）不再接受报名、请假、订阅和编辑
 function isActivityLocked(existing, now) {
   const start = Number(existing.time) || 0
@@ -246,6 +252,30 @@ async function removeFootprint(openid, activityId) {
   for (const doc of (res.data || [])) {
     await footprints.doc(doc._id).remove()
   }
+}
+
+// 发布者编辑活动后，把主题 / 时间 / 场地等派生字段同步到该活动的全部足迹快照。
+// 足迹是快照，不会因编辑活动而重新生成；不更新会让「今年球局」按旧时间年份统计、
+// 近期足迹显示旧标题 / 旧场地。只改展示字段，不动 status / counted / hosted 等个人参与状态。
+async function syncFootprintFields(activityId, before, saved) {
+  if (!activityId || !before || !saved) return
+  const patch = {}
+  const oldSubject = String(before.subject || '').slice(0, 100)
+  const newSubject = String(saved.subject || '').slice(0, 100)
+  if (oldSubject !== newSubject) patch.subject = newSubject
+  const oldTime = Number(before.time) || 0
+  const newTime = Number(saved.time) || 0
+  if (oldTime !== newTime) patch.time = newTime
+  const oldShowTime = String(before.showTime || '').slice(0, 30)
+  const newShowTime = String(saved.showTime || '').slice(0, 30)
+  if (oldShowTime !== newShowTime) patch.showTime = newShowTime
+  const oldVenue = String((before.location && before.location.name) || '').slice(0, 40)
+  const newVenue = String((saved.location && saved.location.name) || '').slice(0, 40)
+  if (oldVenue !== newVenue) patch.venue = newVenue
+  if (!Object.keys(patch).length) return
+  patch.updateTime = Date.now()
+  await ensureFootprints()
+  await footprints.where({ activityId: activityId }).update({ data: patch })
 }
 
 function haversineKm(lat1, lng1, lat2, lng2) {
@@ -701,7 +731,7 @@ async function updateAction(event, openid) {
       patch.signUpList = merged.signUpList
       patch.askForLeaveList = merged.askForLeaveList
     }
-    return { patch: patch, saved: Object.assign({}, existing, patch), beforeSignUp: cleanMemberList(existing.signUpList) }
+    return { patch: patch, saved: Object.assign({}, existing, patch), beforeSignUp: cleanMemberList(existing.signUpList), before: existing }
   })
   if (!result) return fail('活动不存在')
   if (result.ok === false) return result
@@ -721,6 +751,12 @@ async function updateAction(event, openid) {
     } catch (err) {
       console.warn('sync footprints after update failed:', id, err && (err.errCode || err.message))
     }
+  }
+  // 编辑活动时间 / 主题 / 场地后，已存在的足迹快照不会重新生成，这里统一刷新其派生字段
+  try {
+    await syncFootprintFields(id, result.before, result.saved)
+  } catch (err) {
+    console.warn('sync footprint fields failed:', id, err && (err.errCode || err.message))
   }
   return ok(toWriteView(result.saved, openid))
 }
@@ -972,7 +1008,7 @@ async function footprintAction(openid) {
   const valid = all.filter(function (fp) { return fp.status !== '请假' })
 
   const now = Date.now()
-  const year = new Date(now).getFullYear()
+  const year = beijingYear(now)
   let totalJoined = 0
   let yearJoined = 0
   let hosted = 0
@@ -983,7 +1019,7 @@ async function footprintAction(openid) {
     if (!fp.counted) return
     if (fp.status === '已报名') {
       totalJoined++
-      if (fp.time && new Date(fp.time).getFullYear() === year) yearJoined++
+      if (fp.time && beijingYear(fp.time) === year) yearJoined++
       if (fp.venue) venues[fp.venue] = true
     }
   })

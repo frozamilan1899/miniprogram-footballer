@@ -143,12 +143,16 @@
   color: #B0B0B0;
 }
 
-.subject-icon {
-  width: 48rpx;
-  height: 48rpx;
-  margin-top: 4rpx;
-  margin-left: 12rpx;
+.subject-count {
   flex-shrink: 0;
+  margin-left: 16rpx;
+  font-size: 24rpx;
+  line-height: 46rpx;
+  color: #B0B0B0;
+}
+
+.subject-count--full {
+  color: #EE0A24;
 }
 
 .expected-wrap {

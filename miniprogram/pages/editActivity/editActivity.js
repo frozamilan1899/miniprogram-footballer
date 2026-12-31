@@ -41,6 +41,7 @@ Page({
     locationChosen: false,
     publisher: true,
     subjectDisabled: false,
+    subjectLen: 0,
     timeDisabled: false,
     locationDisabled: false,
     expired: false,
@@ -230,6 +231,7 @@ Page({
       expired: false,
       inProgress: false,
       subjectDisabled: false,
+      subjectLen: String(activityInfo.subject || '').length,
       timeDisabled: false,
       locationDisabled: false
     });
@@ -503,6 +505,7 @@ Page({
       activityInfo: _this.data.activityInfo,
       currentLocation: _this.data.currentLocation,
       markers: _this.data.markers,
+      subjectLen: String((_this.data.activityInfo && _this.data.activityInfo.subject) || '').length,
       expectedCountInput: (expected > 0) ? String(expected) : ''
     });
   },
@@ -527,12 +530,23 @@ Page({
     if (!this.guardEditable()) return;
     var inputStr = (event.detail && event.detail.value !== undefined) ? event.detail.value : event.detail;
     var subject = inputStr ? String(inputStr) : '';
+    // 不用原生 maxlength 硬截（混合中英文时会少让输最后一个字符），统一按字符数在 JS 里限：
+    // 汉字、英文字母、数字、标点各算 1 个，超过 100 才截断并提示
     if (subject.length > 100) {
-      this.notify('danger', '活动主题不能超过 100 字');
-      this.setData({ 'activityInfo.subject': subject.slice(0, 100) });
-      return;
+      subject = subject.slice(0, 100);
+      var now = Date.now();
+      if (!this._subjectLimitAt || now - this._subjectLimitAt > 1500) {
+        this._subjectLimitAt = now;
+        this.notify('danger', '活动主题最多 100 字');
+      }
     }
     this.data.activityInfo.subject = subject;
+    // 必须同时回写 value 与计数：只 setData 计数时视图层的 activityInfo.subject 仍是旧值，
+    // 重渲染会把 textarea 内容按旧值重置，出现「计数 99、输入框变空、删了也没反应」的错位
+    this.setData({
+      'activityInfo.subject': subject,
+      subjectLen: subject.length
+    });
   },
 
   notify: function(tp, msg) {
@@ -545,8 +559,12 @@ Page({
 
   checkRequiredItem: function() {
     // 必须项判空操作
-    var subject = util.trim(this.data.activityInfo.subject || '');
+    var rawSubject = String(this.data.activityInfo.subject || '');
+    var subject = util.trim(rawSubject);
     this.data.activityInfo.subject = subject;
+    if (subject !== rawSubject || this.data.subjectLen !== subject.length) {
+      this.setData({ 'activityInfo.subject': subject, subjectLen: subject.length });
+    }
     if ('' === subject) {
       this.notify('danger', '请填写活动主题');
       return true;

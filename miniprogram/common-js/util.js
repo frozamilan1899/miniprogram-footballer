@@ -1,48 +1,9 @@
 // util.js
 
-function getDistance(lat1, lng1, lat2, lng2) {
-  var radLat1 = lat1 * Math.PI / 180.0;
-  var radLat2 = lat2 * Math.PI / 180.0;
-  var a = radLat1 - radLat2;
-  var b = lng1 * Math.PI / 180.0 - lng2 * Math.PI / 180.0;
-  var s = 2 * Math.asin(Math.sqrt(Math.pow(Math.sin(a / 2), 2) +
-    Math.cos(radLat1) * Math.cos(radLat2) * Math.pow(Math.sin(b / 2), 2)));
-  s = s * 6378.137;// EARTH_RADIUS;
-  s = Math.round(s * 10000) / 10000;
-  return s;
-}
-
-function getSubStrBylen(str, len) {
-  var subStr = '';
-  if (!str) return subStr;
-  if (str.length <= len) {
-    return str;
-  } else {
-    subStr = str.substr(0, len) + '...';
-  }
-  return subStr;
-}
-
-function get_object_all_attribute(data) {
-  var all_attribute_value = [];
-  for (var key in data)
-    all_attribute_value.push(data[key]);
-  return all_attribute_value;
-}
-
 //删除左右两端的空格
 function trim(str) { 
   return str.replace(/(^\s*)|(\s*$)/g, "");
 }
-//删除左边的空格
-function ltrim(str) { 
-  return str.replace(/(^\s*)/g, "");
-}
-//删除右边的空格
-function rtrim(str) { 
-  return str.replace(/(\s*$)/g, "");
-}
-
 // 活动三态：报名中 / 进行中 / 已结束；expired 表示不可再报名或编辑（开球后即为 true）
 function getActivityStatus(activity, now) {
   var start = Number(activity && activity.time) || 0;
@@ -113,26 +74,6 @@ function showToast(content) {
   });
 }
 
-function convertDateFromString(dateString) {
-
-  var components = dateString.split("/");
-  var monthDay = components[0];
-  var hourMinute = components[1];
-  var month = (monthDay.split("-"))[0];
-  var day = (monthDay.split("-"))[1];
-  var hour = (hourMinute.split(":"))[0];
-  var minute = (hourMinute.split(":"))[1];
-  var date = new Date();
-  var year = null;
-  if (month > date.getMonth()+1 + 1) { // 一般情况比赛最多提前一个月计划
-    year = date.getFullYear()-1;
-  } else {
-    year = date.getFullYear();
-  }
-  var retDate = new Date(year, month - 1, day, hour, minute, 0);
-  return retDate.getTime();
-}
-
 function formatDate(date, fmt) {
   // 获取年份
   if (/(y+)/.test(fmt)) {
@@ -169,17 +110,11 @@ function padLeftZero(str) {
 }
 
 module.exports = {
-  getDistance: getDistance,
-  getSubStrBylen: getSubStrBylen,
-  get_object_all_attribute: get_object_all_attribute,
   trim: trim,
-  ltrim: ltrim,
-  rtrim: rtrim,
   getActivityStatus: getActivityStatus,
   shortSubject: shortSubject,
   getProgressColor: getProgressColor,
   venueText: venueText,
   showToast: showToast,
-  convertDateFromString: convertDateFromString,
   formatDate: formatDate
 }

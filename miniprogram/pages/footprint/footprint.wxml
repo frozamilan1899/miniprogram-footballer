@@ -1,25 +1,41 @@
 <view class="container">
   <view class="page-body">
-    <view class="group-title">我的足迹</view>
+    <view class="group-title">
+      <text>我的足迹</text>
+      <text wx:if="{{loading}}" class="group-title__hint">加载中…</text>
+      <text wx:elif="{{loadError}}" class="group-title__hint group-title__hint--retry" bindtap="onRetry">加载失败，点击重试</text>
+    </view>
     <view class="footprint-card">
       <view class="footprint-row">
-        <text class="footprint-label">累计参赛</text>
-        <text class="footprint-value">{{stats.totalJoined}} 场</text>
+        <view class="footprint-label-wrap">
+          <text class="footprint-label">累计参赛</text>
+          <text class="footprint-sub">报名过的活动总数</text>
+        </view>
+        <text class="footprint-value {{loaded ? '' : 'footprint-value--pending'}}">{{loaded ? stats.totalJoined : '—'}} 场</text>
       </view>
       <view class="menu-divider"></view>
       <view class="footprint-row">
-        <text class="footprint-label">今年球局</text>
-        <text class="footprint-value">{{stats.yearJoined}} 场</text>
+        <view class="footprint-label-wrap">
+          <text class="footprint-label">今年球局</text>
+          <text class="footprint-sub">{{currentYear}} 年开球的场次</text>
+        </view>
+        <text class="footprint-value {{loaded ? '' : 'footprint-value--pending'}}">{{loaded ? stats.yearJoined : '—'}} 场</text>
       </view>
       <view class="menu-divider"></view>
       <view class="footprint-row">
-        <text class="footprint-label">到过球场</text>
-        <text class="footprint-value">{{stats.venueCount}} 个</text>
+        <view class="footprint-label-wrap">
+          <text class="footprint-label">到过球场</text>
+          <text class="footprint-sub">去过的不同球场数</text>
+        </view>
+        <text class="footprint-value {{loaded ? '' : 'footprint-value--pending'}}">{{loaded ? stats.venueCount : '—'}} 个</text>
       </view>
       <view class="menu-divider"></view>
       <navigator class="footprint-row" url="../footprintRecords/footprintRecords">
-        <text class="footprint-label">近期足迹</text>
-        <text wx:if="{{recordCount > 0}}" class="menu-item__value">近 {{recordCount}} 条 · 最多 20 条</text>
+        <view class="footprint-label-wrap">
+          <text class="footprint-label">近期足迹</text>
+          <text class="footprint-sub">最近 20 条参与记录</text>
+        </view>
+        <text wx:if="{{loaded && recordCount > 0}}" class="menu-item__value">{{recordCount}} 条</text>
         <text class="menu-item__arrow">›</text>
       </navigator>
     </view>
@@ -28,17 +44,17 @@
     <view class="stats-card">
       <view class="stats-row">
         <view class="stats-col">
-          <view class="stats-num">{{activityStats.published}}</view>
+          <view class="stats-num {{loaded ? '' : 'stats-num--pending'}}">{{loaded ? activityStats.published : '—'}}</view>
           <view class="stats-label">我发布的</view>
         </view>
         <view class="stats-vline"></view>
         <view class="stats-col">
-          <view class="stats-num">{{activityStats.signUps}}</view>
+          <view class="stats-num {{loaded ? '' : 'stats-num--pending'}}">{{loaded ? activityStats.signUps : '—'}}</view>
           <view class="stats-label">收到报名</view>
         </view>
         <view class="stats-vline"></view>
         <view class="stats-col">
-          <view class="stats-num">{{activityStats.leaves}}</view>
+          <view class="stats-num {{loaded ? '' : 'stats-num--pending'}}">{{loaded ? activityStats.leaves : '—'}}</view>
           <view class="stats-label">收到请假</view>
         </view>
       </view>

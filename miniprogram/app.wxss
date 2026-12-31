@@ -38,33 +38,6 @@ page {
   color: #07C160 !important;
 }
 
-/* 紧凑活动列表（时间地点为主，时长人数为辅） */
-.activity-cell {
-  padding-top: var(--space-md);
-  padding-bottom: var(--space-md);
-}
-
-.activity-cell .van-cell__title {
-  font-size: var(--font-title);
-  line-height: 40rpx;
-}
-
-.activity-meta {
-  margin-top: var(--space-xs);
-}
-
-.activity-primary {
-  font-size: var(--font-body);
-  line-height: 38rpx;
-  color: #191919;
-}
-
-.activity-secondary {
-  font-size: var(--font-caption);
-  line-height: 34rpx;
-  color: #8A8A8A;
-}
-
 .activity-progress {
   display: flex;
   align-items: center;

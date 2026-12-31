@@ -91,3 +91,10 @@
   font-size: 28rpx;
   color: #888888;
 }
+
+.loading-tip {
+  padding: 80rpx 30rpx;
+  text-align: center;
+  font-size: 28rpx;
+  color: #B0B0B0;
+}

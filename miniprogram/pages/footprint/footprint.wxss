@@ -5,10 +5,23 @@
 }
 
 .group-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   padding: 20rpx var(--space-md) 12rpx;
   font-size: 28rpx;
   line-height: 40rpx;
   color: #888888;
+}
+
+.group-title__hint {
+  font-size: 24rpx;
+  line-height: 34rpx;
+  color: #B0B0B0;
+}
+
+.group-title__hint--retry {
+  color: #07C160;
 }
 
 .footprint-card {
@@ -23,15 +36,28 @@
   align-items: center;
   justify-content: space-between;
   min-height: 96rpx;
-  padding: 0 var(--space-md);
+  padding: 12rpx var(--space-md);
   box-sizing: border-box;
 }
 
-.footprint-label {
+.footprint-label-wrap {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.footprint-label {
   font-size: 28rpx;
   line-height: 40rpx;
   color: #191919;
+}
+
+.footprint-sub {
+  margin-top: 2rpx;
+  font-size: 22rpx;
+  line-height: 30rpx;
+  color: #999999;
 }
 
 .footprint-value {
@@ -133,4 +159,9 @@
   line-height: 44rpx;
   color: #B0B0B0;
   flex-shrink: 0;
+}
+
+.footprint-value--pending,
+.stats-num--pending {
+  color: #C8C8C8;
 }

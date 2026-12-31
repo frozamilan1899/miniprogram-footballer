@@ -95,10 +95,6 @@
   box-sizing: border-box;
 }
 
-.menu-item--single {
-  min-height: 136rpx;
-}
-
 .menu-item__body {
   flex: 1;
   min-width: 0;

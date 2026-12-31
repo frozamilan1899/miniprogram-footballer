@@ -10,6 +10,14 @@ function singleLine(value) {
   return String(value === undefined || value === null ? '' : value).replace(/[\r\n]+/g, ' ').trim();
 }
 
+// 场地名按长度截断后可能把「 · 细分」中的细分切掉，留下悬空的「 · 」；
+// 分享标题里这个尾巴会紧贴「｜」，看起来像多了一个分隔符，截断后统一清掉
+function cleanVenueTail(value) {
+  return String(value === undefined || value === null ? '' : value)
+    .replace(/[\s·]+$/, '')
+    .trim();
+}
+
 function buildShareQuery(activity, note) {
   var parts = [];
   function add(key, value) {
@@ -21,7 +29,7 @@ function buildShareQuery(activity, note) {
   add('s', clamp(singleLine(activity.subject), 30));
   add('t', activity.time);
   add('d', clamp(activity.duration, 8));
-  add('n', clamp(util.venueText(location), 20));
+  add('n', cleanVenueTail(clamp(util.venueText(location), 20)));
   add('a', clamp(location.address, 30));
   add('c', (activity.signUpList || []).length);
   add('e', activity.expectedCount || 0);
@@ -62,7 +70,7 @@ function buildShareTitle(activity) {
   var subject = util.shortSubject(activity.subject || '足球活动', 20);
   var showTime = String(activity.showTime || '');
   var timePart = showTime.length >= 16 ? showTime.slice(5, 16) : showTime;
-  var place = clamp(util.venueText(activity.location), 12);
+  var place = cleanVenueTail(clamp(util.venueText(activity.location), 12));
   var tail = [timePart, place].filter(Boolean).join(' · ');
   return (tail ? tail + '｜' : '') + subject;
 }

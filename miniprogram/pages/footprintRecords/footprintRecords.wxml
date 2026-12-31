@@ -1,8 +1,11 @@
 <view class="container">
   <view class="page-body">
+    <view wx:if="{{!dataLoaded && !loadError}}" class="loading-tip">加载中…</view>
+    <view wx:elif="{{loadError && !records.length}}" class="empty-tip" bindtap="onRetry">加载失败，点击重试</view>
+
     <view wx:if="{{records.length}}" class="list-header">
       <text class="list-header__title">活动记录</text>
-      <text class="list-header__count">近 {{records.length}} 条 · 最多显示 20 条</text>
+      <text class="list-header__count">最近 20 条参与记录</text>
     </view>
 
     <view wx:if="{{records.length}}" class="record-card">
