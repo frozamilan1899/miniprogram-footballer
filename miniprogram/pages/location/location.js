@@ -124,6 +124,9 @@ Page({
       },
       fail: function (res) {
         console.log(res);
+        // 用户主动取消选点不是调用失败：errMsg 形如 chooseLocation:fail cancel
+        var errMsg = String((res && res.errMsg) || '');
+        if (errMsg.toLowerCase().indexOf('cancel') !== -1) return;
         that.notify('warning', '无法调起地图选点，请检查定位授权后重试');
       }
     })
