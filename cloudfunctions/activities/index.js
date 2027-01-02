@@ -531,8 +531,14 @@ async function sendTargets(existing, kind, detail, targets) {
   const isCancel = kind === 'cancel'
 
   const templateId = isCancel ? config.templates.cancel : config.templates.progress
-  const subject = String(existing.subject || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 17)
-  const position = String((existing.location && existing.location.name) || '待定场地').slice(0, 17)
+  // 订阅消息取值（方案 B）：活动名称 =「类型 · 场地」，地点 = 地址，避免同一场地出现两次；
+  // 旧活动无类型 / 类型非法时退化为场地名。thing 字段按码点截断，地址缺失引导去邀请页查看
+  const venue = String((existing.location && existing.location.name) || '').trim() || '待定场地'
+  const typeCode = cleanActivityType(existing.activityType)
+  const typeLabel = typeCode ? String(config.activityTypeLabels[typeCode] || '') : ''
+  const subject = sliceChars(typeLabel ? typeLabel + ' · ' + venue : venue, 17)
+  const address = String((existing.location && existing.location.address) || '').trim()
+  const position = address ? sliceChars(address, 20) : '地址详见邀请页'
   const showTime = String(existing.showTime || '')
   const page = isCancel
     ? '/pages/activity/activity'
