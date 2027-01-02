@@ -51,6 +51,16 @@ function cleanLocation(raw) {
   }
 }
 
+// 规范化后的场地比较：编辑保存时前端会带回完整 location，只有真正改了场地才写 patch 并聚合 venues
+function sameLocation(a, b) {
+  if (!a || !b) return !a && !b
+  return cleanNumber(a.longitude, 0) === cleanNumber(b.longitude, 0) &&
+    cleanNumber(a.latitude, 0) === cleanNumber(b.latitude, 0) &&
+    String(a.name || '') === String(b.name || '') &&
+    String(a.court || '') === String(b.court || '') &&
+    String(a.address || '') === String(b.address || '')
+}
+
 // 按字符（码点）截断：与客户端 Array.from(...).slice(0, 20) 口径一致，
 // 避免含 emoji 的微信昵称被按 UTF-16 码元截短甚至切碎代理对
 function sliceChars(value, max) {
@@ -485,6 +495,7 @@ async function venueSearchAction(openid, event) {
   const limit = Math.min(50, Math.max(1, parseInt(event.limit, 10) || 20))
   const lat = cleanNumber(event.lat, 0)
   const lng = cleanNumber(event.lng, 0)
+  // distance=0 表示「全部距离」（不按距离过滤）；非 0 档位上限 50km
   const distance = Math.min(50, Math.max(0, cleanNumber(event.distance, 0)))
   const keyword = String(event.keyword || '').trim().slice(0, 20)
   await ensureVenues()
@@ -854,6 +865,7 @@ async function updateAction(event, openid) {
     if (baseVersion > currentVersion) return fail('活动版本异常，请刷新后重试')
 
     const patch = { updateTime: Date.now() }
+    let locationChanged = false
     if (event.subject !== undefined) {
       const subject = String(event.subject || '').trim()
       if (!subject) return fail('请填写活动标题')
@@ -873,7 +885,13 @@ async function updateAction(event, openid) {
     if (event.showTime !== undefined) patch.showTime = String(event.showTime || '').slice(0, 30)
     if (event.duration !== undefined) patch.duration = String(event.duration || '120').slice(0, 8)
     if (event.expectedCount !== undefined) patch.expectedCount = cleanCount(event.expectedCount)
-    if (event.location !== undefined) patch.location = cleanLocation(event.location)
+    if (event.location !== undefined) {
+      const nextLocation = cleanLocation(event.location)
+      if (!sameLocation(nextLocation, cleanLocation(existing.location))) {
+        patch.location = nextLocation
+        locationChanged = true
+      }
+    }
     if (memberOps.length) {
       const merged = applyMemberOps(existing, memberOps, openid)
       if (!merged) return fail('名单操作失败')
@@ -881,7 +899,7 @@ async function updateAction(event, openid) {
       patch.signUpList = merged.signUpList
       patch.askForLeaveList = merged.askForLeaveList
     }
-    return { patch: patch, saved: Object.assign({}, existing, patch), beforeSignUp: cleanMemberList(existing.signUpList), before: existing }
+    return { patch: patch, saved: Object.assign({}, existing, patch), beforeSignUp: cleanMemberList(existing.signUpList), before: existing, locationChanged: locationChanged }
   })
   if (!result) return fail('活动不存在')
   if (result.ok === false) return result
@@ -908,8 +926,8 @@ async function updateAction(event, openid) {
   } catch (err) {
     console.warn('sync footprint fields failed:', id, err && (err.errCode || err.message))
   }
-  // 仅当本次保存确实修改了场地时，才聚合进找球场库
-  if (result.patch && result.patch.location !== undefined) {
+  // 仅当本次保存确实修改了场地时，才聚合进找球场库（避免编辑时间等字段时 useCount 虚高）
+  if (result.locationChanged) {
     try {
       await upsertVenue(result.saved.location)
     } catch (err) {

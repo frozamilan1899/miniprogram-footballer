@@ -59,7 +59,7 @@ Page({
   showAbout: function () {
     wx.showModal({
       title: '关于咱们球场见',
-      content: '咱们球场见 v' + cloudConfig.getAppVersion() + '\n面向足球群的约球与足迹记录工具：创建活动、在线报名请假、查看附近球局与活动通知，记录自己的足球足迹。',
+      content: '咱们球场见 v' + cloudConfig.getAppVersion() + '\n足球活动报名统计与场地查询工具：创建活动、在线报名请假、查询附近球场与活动通知，记录自己的足球足迹。',
       confirmColor: '#07C160',
       showCancel: false
     });

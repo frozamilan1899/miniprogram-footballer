@@ -3,7 +3,7 @@
     <view wx:if="{{invalid}}" class="invalid-state">
       <view class="invalid-state__icon"></view>
       <view class="invalid-state__title">该邀请已失效</view>
-      <view class="invalid-state__desc">邀请信息可能已过期或不完整，请向好友确认</view>
+      <view class="invalid-state__desc">活动信息可能已过期或不完整，请向创建人确认</view>
       <view class="invalid-state__btn" bindtap="goHome">返回首页</view>
     </view>
 
@@ -27,7 +27,7 @@
       <block wx:else>
       <view class="invite-card">
         <view class="invite-card__header">
-          <text class="invite-card__dot">● 好友邀请你踢球</text>
+          <text class="invite-card__dot">● 足球活动邀请</text>
           <text class="invite-card__from">{{sourceText}}</text>
         </view>
         <view class="invite-card__body">

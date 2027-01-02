@@ -48,7 +48,12 @@
   "condition": {},
   "srcMiniprogramRoot": "miniprogram/",
   "packOptions": {
-    "ignore": [],
+    "ignore": [
+      {
+        "type": "folder",
+        "value": "pages/nearby"
+      }
+    ],
     "include": []
   },
   "editorSetting": {

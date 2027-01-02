@@ -122,7 +122,15 @@ Page({
       this.notify('warning', '未获取到场地名称，请重新选点');
       return;
     }
-    var locations = wx.getStorageSync(app.globalData.locationsKey) || [];
+    var rawLocations = wx.getStorageSync(app.globalData.locationsKey) || [];
+    // 与云端 userSettings.cleanLocations 口径一致：先过滤无效项再截断到 50 条，本地不同步超限
+    var locations = rawLocations.filter(function (item) {
+      return item && item.location && item.location.name;
+    }).slice(0, 50);
+    if (locations.length >= 50) {
+      this.notify('warning', '常用位置最多 50 个，请先删除后再添加');
+      return;
+    }
     var next = locations.concat([{
       _id: 'loc_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8),
       location: {

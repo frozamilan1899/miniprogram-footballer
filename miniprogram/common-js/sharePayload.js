@@ -2,9 +2,10 @@
 const util = require('./util.js');
 const activityTypes = require('./activityTypes.js');
 
+// 按字符（码点）截断：与云端 sliceChars 口径一致，避免含 emoji 的场地名/地址被切碎代理对
 function clamp(value, max) {
-  var str = String(value === undefined || value === null ? '' : value);
-  return str.length > max ? str.slice(0, max) : str;
+  var chars = Array.from(String(value === undefined || value === null ? '' : value));
+  return chars.length > max ? chars.slice(0, max).join('') : chars.join('');
 }
 
 // 场地名按长度截断后可能把「 · 细分」中的细分切掉，留下悬空的「 · 」；
