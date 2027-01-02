@@ -37,10 +37,12 @@
 .filter-bar {
   display: flex;
   align-items: center;
+  gap: 16rpx;
   padding: var(--space-sm) var(--space-md) 0;
 }
 
 .filter-pill {
+  flex-shrink: 0;
   height: 64rpx;
   line-height: 64rpx;
   padding: 0 28rpx;
@@ -53,6 +55,17 @@
 .filter-pill--active {
   background: #E8F8EE;
   color: #07C160;
+}
+
+.filter-note {
+  flex: 1;
+  min-width: 0;
+  font-size: 20rpx;
+  line-height: 28rpx;
+  color: #B0B0B0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .list-header {
@@ -148,14 +161,6 @@
   padding: var(--space-md) 0 var(--space-xs);
   text-align: center;
   font-size: 24rpx;
-  color: #B0B0B0;
-}
-
-.nearby-note {
-  padding: var(--space-xs) var(--space-lg) 0;
-  text-align: center;
-  font-size: 22rpx;
-  line-height: 32rpx;
   color: #B0B0B0;
 }
 

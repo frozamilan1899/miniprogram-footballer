@@ -14,8 +14,8 @@ var PICK_KEY = 'footballer_venue_pick';
 Page({
   data: {
     keyword: '',
-    distanceLabel: '5km以内',
-    distanceValue: 5,
+    distanceLabel: '全部距离',
+    distanceValue: 0,
     venues: [],
     dataLoaded: false,
     loading: true,
