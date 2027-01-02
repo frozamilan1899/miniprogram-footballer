@@ -50,11 +50,10 @@
           </view>
           <view class="activity-card__body">
             <view class="activity-card__top">
-              <text wx:if="{{item.typeLabel}}" class="activity-type">{{item.typeLabel}}</text>
               <text class="activity-card__title">{{item.titleText}}</text>
               <text class="activity-status {{item.inProgress ? 'activity-status--ongoing' : (item.expired ? 'activity-status--muted' : '')}}">{{item.statusText}}</text>
             </view>
-            <view class="activity-card__primary">{{item.shortTime}}</view>
+            <view class="activity-card__primary">{{item.timeRangeText || item.shortTime}}</view>
             <view class="activity-card__secondary">{{item.duration}}分钟 · 请假 {{item.askForLeaveList.length}} 人</view>
             <view class="activity-progress" wx:if="{{item.expectedCount > 0 && !item.expired}}">
               <view class="activity-progress__track">
@@ -64,6 +63,7 @@
             </view>
             <view class="activity-card__foot">
               <view class="activity-card__foot-left">
+                <text wx:if="{{item.typeLabel}}" class="activity-type">{{item.typeLabel}}</text>
                 <text class="activity-card__link">{{item.inProgress ? '查看 ›' : (item.expired ? '回顾 ›' : '管理 ›')}}</text>
                 <text wx:if="{{!(item.expectedCount > 0)}}" class="activity-card__signup">报名 {{item.signUpList.length}} 人</text>
               </view>

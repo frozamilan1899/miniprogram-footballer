@@ -181,6 +181,7 @@
 }
 
 .activity-card--disabled .activity-card__secondary,
+.activity-card--disabled .activity-type,
 .activity-card--disabled .activity-card__link,
 .activity-card--disabled .activity-card__signup {
   color: #B0B0B0;
@@ -268,14 +269,15 @@
   justify-content: space-between;
 }
 
+/* 活动类型徽标：卡片底部行内、与「管理 ›」左对齐且同字号，避免挤占场地名宽度 */
 .activity-type {
   flex-shrink: 0;
-  margin-right: 12rpx;
-  padding: 2rpx 12rpx;
+  margin-right: 20rpx;
+  padding: 2rpx 16rpx;
   background: #E8F8EE;
   border-radius: 8rpx;
-  font-size: 22rpx;
-  line-height: 32rpx;
+  font-size: 28rpx;
+  line-height: 40rpx;
   color: #07C160;
   white-space: nowrap;
 }
@@ -344,11 +346,13 @@
   display: flex;
   align-items: center;
   min-width: 0;
+  font-size: 28rpx;
+  line-height: 40rpx;
 }
 
 .activity-card__link {
-  font-size: 24rpx;
-  line-height: 34rpx;
+  font-size: 28rpx;
+  line-height: 40rpx;
   color: #888888;
 }
 
@@ -361,7 +365,7 @@
 
 .activity-card__hint {
   margin-left: auto;
-  padding: 2rpx 8rpx;
+  padding: 0;
   font-size: 22rpx;
   line-height: 34rpx;
   color: #B0B0B0;

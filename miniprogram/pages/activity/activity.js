@@ -122,6 +122,20 @@ Page({
       activities[i].monthText = dateParts.length === 3 ? parseInt(dateParts[1], 10) + '月' : '';
       activities[i].dayText = dateParts.length === 3 ? parseInt(dateParts[2], 10) + '日' : (showParts[0] || '');
       activities[i].shortTime = showParts[1] || '';
+      // 按活动时长推算结束时间，卡片时间行展示起止区间（如 13:00 - 15:00）
+      var durationMin = parseInt(activities[i].duration, 10);
+      if (!Number.isFinite(durationMin) || durationMin <= 0) durationMin = 120;
+      var startTime = Number(activities[i].time) || 0;
+      var endTimeText = '';
+      if (startTime) {
+        var endDate = new Date(startTime + durationMin * 60 * 1000);
+        var padTime = function (n) { return n < 10 ? '0' + n : String(n); };
+        endTimeText = padTime(endDate.getHours()) + ':' + padTime(endDate.getMinutes());
+      }
+      activities[i].endTimeText = endTimeText;
+      activities[i].timeRangeText = activities[i].shortTime
+        ? (endTimeText ? activities[i].shortTime + ' - ' + endTimeText : activities[i].shortTime)
+        : '';
       activities[i].venueText = util.venueText(activities[i].location);
       var activityDate = activities[i].time ? new Date(activities[i].time) : null;
       activities[i].weekDay = activityDate ? weekNames[activityDate.getDay()] : '';
