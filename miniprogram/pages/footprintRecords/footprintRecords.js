@@ -36,7 +36,9 @@ Page({
         var showTime = String(item.showTime || '');
         item.dateText = showTime.length >= 10 ? showTime.slice(5, 10) : '';
         item.venueText = item.venue || '待定场地';
-        item.addressText = item.address || '待定场地';
+        // 旧快照可能缺 address（云端已按 activityId 回填，活动已删的回填不到）：
+        // 有场地名没地址显示「地址未记录」，连场地名都没有才是真正的「待定场地」
+        item.addressText = item.address || (item.venue ? '地址未记录' : '待定场地');
       });
       that.setData({ records: records, dataLoaded: true, loading: false, loadError: false });
     }).catch(function (err) {

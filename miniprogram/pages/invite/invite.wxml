@@ -82,7 +82,7 @@
       </block>
     </block>
 
-    <van-popup show="{{showNicknameSheet}}" position="bottom" round bind:close="closeNicknameSheet">
+    <van-popup show="{{showNicknameSheet}}" position="bottom" round z-index="{{250}}" bind:close="closeNicknameSheet">
       <view class="nickname-sheet">
         <view class="nickname-sheet__title">{{nicknameTitle}}</view>
         <view class="nickname-sheet__sub">用微信昵称，球友一眼认出你</view>

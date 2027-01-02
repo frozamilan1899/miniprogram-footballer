@@ -472,7 +472,7 @@
 
 /* 微信昵称填写弹层（报名 / 请假 / 修改昵称共用） */
 .nickname-sheet {
-  padding: 36rpx 32rpx 28rpx;
+  padding: 36rpx 32rpx calc(28rpx + env(safe-area-inset-bottom));
 }
 
 .nickname-sheet__title {
@@ -513,6 +513,7 @@
 }
 
 .nickname-sheet__btn {
+  width: 100%;
   margin-top: 28rpx;
   height: 88rpx;
   line-height: 88rpx;

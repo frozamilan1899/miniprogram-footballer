@@ -498,6 +498,13 @@ Page({
         locationDisabled: !isPublisher || this.data.expired
       });
     }
+    // 登录就绪后若确认是创建人且旧活动没有类型：补默认「约球」，避免保存时才提示选类型
+    if (isPublisher && !this.data.expired) {
+      var type = activityTypes.normalize(this.data.activityInfo.activityType);
+      if (!type) {
+        this.data.activityInfo.activityType = activityTypes.DEFAULT_TYPE;
+      }
+    }
     // 身份就绪后重算名单权限：创建人可删任意成员，参与者只能删自己
     this.decorateMembers(this.data.activityInfo);
     this.setData({ activityInfo: this.data.activityInfo });

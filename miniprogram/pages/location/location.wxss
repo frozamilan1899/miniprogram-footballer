@@ -86,82 +86,6 @@ page {
   background-color: #FA5151;
 }
 
-.manual-form {
-  margin: 0 var(--space-md) var(--space-md);
-  padding: 28rpx;
-  background: #FFFFFF;
-  border-radius: var(--radius-sm);
-}
-
-.manual-form__title {
-  margin-bottom: 20rpx;
-  font-size: 28rpx;
-  line-height: 40rpx;
-  font-weight: 500;
-  color: #07C160;
-}
-
-.manual-field {
-  display: flex;
-  flex-direction: column;
-  margin-bottom: var(--space-sm);
-}
-
-.manual-label {
-  margin-bottom: 12rpx;
-  font-size: 28rpx;
-  line-height: 40rpx;
-  color: #191919;
-}
-
-.manual-input {
-  height: 72rpx;
-  padding: 0 20rpx;
-  background: #F8F8F8;
-  border: 1rpx solid #EBEBEB;
-  border-radius: var(--radius-sm);
-  font-size: var(--font-title);
-  color: #191919;
-}
-
-.input-placeholder {
-  color: #B0B0B0;
-}
-
-.manual-actions {
-  display: flex;
-  margin-top: var(--space-xs);
-}
-
-.manual-btn {
-  flex: 1;
-  height: 88rpx;
-  padding: 0;
-  margin: 0;
-  border: none;
-  border-radius: var(--radius-sm);
-  font-size: 32rpx;
-  line-height: 88rpx;
-  text-align: center;
-  box-sizing: border-box;
-}
-
-.manual-btn::after {
-  border: none;
-}
-
-.manual-btn--primary {
-  background: #07C160;
-  color: #FFFFFF;
-}
-
-.manual-btn--default {
-  margin-left: var(--space-md);
-  background: #FFFFFF;
-  border: 1rpx solid #E5E5E5;
-  color: #888888;
-}
-
 .empty-state {
   display: flex;
   flex-direction: column;
@@ -235,4 +159,9 @@ page {
   background: #07C160;
   color: #FFFFFF;
   font-size: var(--font-title);
+}
+
+.bottom-btn--primary[disabled] {
+  background: #7FD8A6;
+  color: #FFFFFF;
 }

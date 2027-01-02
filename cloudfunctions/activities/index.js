@@ -50,12 +50,19 @@ function cleanLocation(raw) {
   }
 }
 
+// 按字符（码点）截断：与客户端 Array.from(...).slice(0, 20) 口径一致，
+// 避免含 emoji 的微信昵称被按 UTF-16 码元截短甚至切碎代理对
+function sliceChars(value, max) {
+  const chars = Array.from(String(value === undefined || value === null ? '' : value))
+  return chars.slice(0, max).join('')
+}
+
 function cleanMemberList(list) {
   if (!Array.isArray(list)) return []
   return list.map(function (item) {
     return {
       openid: item && item.openid ? String(item.openid) : '',
-      content: String((item && item.content) || '').trim().slice(0, 20),
+      content: sliceChars(String((item && item.content) || '').trim(), 20),
       close: !!(item && item.close)
     }
   })
@@ -142,11 +149,11 @@ function applyMemberOps(existing, ops, openid) {
     const target = listKey === 'signUpList' ? signUpList : askForLeaveList
     const other = listKey === 'signUpList' ? askForLeaveList : signUpList
     const opOpenid = String(op.openid || '').trim()
-    const content = String(op.content || '').trim().slice(0, 20)
-    const newContent = String(op.newContent || '').trim().slice(0, 20)
+    const content = sliceChars(String(op.content || '').trim(), 20)
+    const newContent = sliceChars(String(op.newContent || '').trim(), 20)
 
     if (kind === 'add') {
-      if (!content) return fail('请填写姓名')
+      if (!content) return fail('请填写昵称')
       // 不允许代他人报名或请假
       if (opOpenid && opOpenid !== openid) return fail('只能报名或请假本人')
       const idx = findSelf(target)
@@ -171,7 +178,7 @@ function applyMemberOps(existing, ops, openid) {
       }
       target.splice(idx, 1)
     } else if (kind === 'change') {
-      if (!newContent) return fail('请填写姓名')
+      if (!newContent) return fail('请填写昵称')
       const idx = findSelf(target)
       if (idx === -1) return fail('只能修改自己的名字')
       target[idx].content = newContent
@@ -216,6 +223,34 @@ async function ensureFootprints() {
     await db.createCollection('footprints')
   } catch (e) {}
   footprintsReady = true
+}
+
+// 旧快照缺 address（2.0.4.0 前生成的足迹）：按 activityId 从活动文档回填一次；
+// 活动已被删除的保持为空，由客户端兜底显示「地址未记录」
+async function backfillFootprintAddresses(openid, list) {
+  const missing = {}
+  list.forEach(function (fp) {
+    if (fp && !fp.address && fp.activityId) missing[fp.activityId] = true
+  })
+  const ids = Object.keys(missing)
+  if (!ids.length) return
+  const _ = db.command
+  try {
+    for (let i = 0; i < ids.length; i += 50) {
+      const chunk = ids.slice(i, i + 50)
+      const res = await activities.where({ _id: _.in(chunk) }).get()
+      const map = {}
+      ;(res.data || []).forEach(function (act) {
+        map[act._id] = String((act.location && act.location.address) || '')
+      })
+      for (const id of chunk) {
+        if (!map[id]) continue
+        await footprints.where({ _openid: openid, activityId: id }).update({ data: { address: map[id] } })
+      }
+    }
+  } catch (err) {
+    console.warn('backfill footprint address failed:', err && (err.errCode || err.message))
+  }
 }
 
 // 个人足迹快照：与活动文档解耦，活动被删除不影响参与者历史足迹
@@ -801,8 +836,8 @@ async function removeAction(event, openid) {
 async function memberAction(event, openid, targetField) {
   const id = String(event._id || '')
   if (!id) return fail('缺少活动 ID')
-  const content = String(event.content || '').trim().slice(0, 20)
-  if (!content) return fail('请填写姓名')
+  const content = sliceChars(String(event.content || '').trim(), 20)
+  if (!content) return fail('请填写昵称')
 
   const result = await withActivityTransaction(id, function (existing) {
     if (isActivityLocked(existing, Date.now())) return fail('活动已开始或结束，不能报名或请假')
@@ -845,9 +880,9 @@ async function memberAction(event, openid, targetField) {
 // 修改自己的名字：只改本人那一条的展示名，不改变报名/请假归属，也不影响他人条目
 async function renameAction(event, openid) {
   const id = String(event._id || '')
-  const content = String(event.content || '').trim().slice(0, 20)
+  const content = sliceChars(String(event.content || '').trim(), 20)
   if (!id) return fail('缺少活动 ID')
-  if (!content) return fail('请填写姓名')
+  if (!content) return fail('请填写昵称')
 
   const result = await withActivityTransaction(id, function (existing) {
     if (isActivityLocked(existing, Date.now())) return fail('活动已开始或结束，不能修改')
@@ -1041,6 +1076,7 @@ async function footprintAction(openid) {
     try { await footprints.doc(fp._id).remove() } catch (e) {}
   }
   const valid = all.filter(function (fp) { return fp.status !== '请假' })
+  await backfillFootprintAddresses(openid, valid)
 
   const now = Date.now()
   const year = beijingYear(now)

@@ -95,6 +95,11 @@ App({
       this.globalData.cloudReady = false;
     }
 
+    // lite 版已移除名称备注：清掉历史版本遗留的本地存储（幂等，云端字段不动）
+    try {
+      wx.removeStorageSync('footballer_name_note');
+    } catch (err) {}
+
     // 云端 openid 尚未启用期间，使用本地稳定标识兜底
     this.globalData.openid = getLocalOpenId();
     this.globalData.avatarUrl = wx.getStorageSync(this.globalData.avatarKey) || defaultAvatarUrl;
