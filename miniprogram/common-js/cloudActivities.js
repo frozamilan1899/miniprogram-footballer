@@ -47,6 +47,11 @@ function nearby(options) {
   return call('nearby', options || {});
 }
 
+// 找球场（2.0.4.1）：查询聚合场地库，按距离排序分页返回
+function venueSearch(options) {
+  return call('venueSearch', options || {});
+}
+
 function myFootprint() {
   return call('myFootprint');
 }
@@ -403,6 +408,7 @@ module.exports = {
   call: call,
   list: list,
   nearby: nearby,
+  venueSearch: venueSearch,
   get: get,
   manage: manage,
   myFootprint: myFootprint,

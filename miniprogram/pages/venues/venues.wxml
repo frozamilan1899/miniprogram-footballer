@@ -1,0 +1,78 @@
+<view class="container">
+  <view class="page-body">
+    <view class="search-box">
+      <text class="search-ico">🔍</text>
+      <input class="search-input" placeholder="搜索球场名称" placeholder-class="search-ph" value="{{keyword}}" confirm-type="search" bindinput="onKeywordInput" bindconfirm="onSearchConfirm" />
+    </view>
+
+    <view class="filter-bar">
+      <view class="filter-pill filter-pill--active" bindtap="onDistanceTap">{{distanceLabel}} ▾</view>
+    </view>
+
+    <view wx:if="{{loading && !venues.length}}" class="venues-loading">
+      <view class="venue-skeleton" wx:for="{{[1, 2, 3]}}" wx:key="*this">
+        <view class="venue-skeleton__line venue-skeleton__line--title"></view>
+        <view class="venue-skeleton__line venue-skeleton__line--sub"></view>
+      </view>
+      <view class="venues-loading__text">正在加载附近球场…</view>
+    </view>
+
+    <view wx:if="{{venues.length}}" class="list-header">
+      <text class="lh-title">附近球场</text>
+      <text class="lh-right">已加载 {{venues.length}} 家</text>
+    </view>
+
+    <view wx:if="{{venues.length}}" class="venue-list">
+      <view class="venue-card" wx:for="{{venues}}" wx:key="_id" wx:for-item="item" data-index="{{index}}" bindtap="onVenueTap">
+        <view class="v-top">
+          <view class="v-name">{{item.name}}</view>
+          <text class="type-badge">球场</text>
+        </view>
+        <view class="v-addr">{{item.address || '暂无地址'}}</view>
+        <view class="v-foot">
+          <text>{{item.distanceText}}</text>
+          <view class="v-actions"><text>详情 ›</text></view>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{venues.length}}" class="load-more">
+      {{hasMore ? '上拉加载更多' : '没有更多球场了'}}
+    </view>
+
+    <view wx:if="{{!loading && !venues.length && dataLoaded && !loadError}}" class="empty-state">
+      <view class="empty-state__icon">
+        <view class="empty-state__inner"></view>
+      </view>
+      <view class="empty-state__title">暂无球场</view>
+      <view class="empty-state__desc">创建活动时用地图选点，球场会自动出现在这里</view>
+      <view class="empty-state__btn" bindtap="toCreatePage">去创建活动</view>
+    </view>
+
+    <view wx:elif="{{loadError && !venues.length}}" class="empty-state">
+      <view class="empty-state__icon">
+        <view class="empty-state__inner"></view>
+      </view>
+      <view class="empty-state__title">加载失败</view>
+      <view class="empty-state__desc">网络或定位异常，请稍后再试</view>
+      <view class="empty-state__btn" bindtap="onRetry">重新加载</view>
+    </view>
+
+    <view class="nearby-note">距离档位：全部距离 / 1km / 5km / 10km / 50km（上限）· 数据来自地图地点</view>
+
+    <van-divider contentPosition="center">因为足球，所以美丽</van-divider>
+  </view>
+
+  <van-popup show="{{showDetail}}" position="bottom" round z-index="{{250}}" bind:close="closeDetail">
+    <view class="venue-sheet" wx:if="{{detailVenue}}">
+      <view class="sheet-title">{{detailVenue.name}}<text class="type-badge">球场</text></view>
+      <view class="sheet-addr">{{detailVenue.address || '暂无地址'}}</view>
+      <map id="venue-map" longitude="{{detailVenue.longitude}}" latitude="{{detailVenue.latitude}}" scale="15" markers="{{detailMarkers}}" show-compass="true" enable-zoom="false" enable-scroll="{{false}}"></map>
+      <view class="sheet-actions">
+        <view class="sheet-btn ghost" bindtap="onNavigateHere">打开地图导航</view>
+        <view class="sheet-btn primary" bindtap="onCreateHere">在这里创建活动</view>
+      </view>
+      <view class="sheet-note">选择后进入新建活动页，球场自动带入，无需任何手输</view>
+    </view>
+  </van-popup>
+</view>

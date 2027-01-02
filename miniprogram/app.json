@@ -3,8 +3,8 @@
     "pages/activity/activity",
     "pages/editActivity/editActivity",
     "pages/location/location",
+    "pages/venues/venues",
     "pages/mine/mine",
-    "pages/nearby/nearby",
     "pages/invite/invite",
     "pages/preferences/preferences",
     "pages/dataManage/dataManage",
@@ -48,8 +48,8 @@
         "selectedIconPath": "./images/activity_selected.png"
       },
       {
-        "pagePath": "pages/nearby/nearby",
-        "text": "附近",
+        "pagePath": "pages/venues/venues",
+        "text": "球场",
         "iconPath": "./images/nearby.png",
         "selectedIconPath": "./images/nearby_selected.png"
       },

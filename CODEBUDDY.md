@@ -82,3 +82,10 @@
 - 2.0.4.0 审查修复（同版本内）：邀请页昵称弹层补 z-index=250（避免被底部栏遮挡）；云函数昵称统一按码点截 20（sliceChars，防 emoji 截坏）并把错误文案改为「请填写昵称」；`myFootprint` 对旧快照缺 address 的按 activityId 懒回填，客户端兜底「地址未记录 / 待定场地」；编辑页登录就绪后为创建人补默认「约球」；昵称弹层底部安全区与按钮宽度；首页空态文案统一「创建第一场球局」；常用位置保存中按钮禁用态并清理 manual-* 死样式；启动清理旧 `footballer_name_note` 本地存储。
 - 订阅消息取值（方案 B）：thing1 活动名称 =「类型 · 场地」（按码点截 17），thing3/thing5 地点 = 地址（截 20，无地址显示「地址详见邀请页」）；类型中文名见 `config.activityTypeLabels`，旧无类型活动退化为场地名。
 - 2.0.4.0 有意不改的已知项：lite 保存会用场地名覆盖旧活动 subject（按设计）；`/tmp` 旧回归测试口径过时（以 test_footballer_lite.js 64 条为准）；「其他」类型会出现在分享标题。
+
+## 2.0.4.1（找球场：附近 tab 改为场地查询）
+
+- 云函数（只加不改）：新增 `venues` 集合（poiKey=名称+坐标5位 去重，useCount 仅内部排序，不存 openid）；`create` / `update（仅 location 变更）` / `importBatch` 成功后 `upsertVenue` 聚合；新增 `venueSearch` action（50km 上限、keyword 选填、按距离排序分页，只回 名称/地址/坐标/距离）；`nearbyAction` 保留供 2.0.3.1。
+- 前端：新增 `pages/venues`（找球场列表 + 详情弹层：地图预览 / 打开导航 / 在这里创建活动）；tabBar「附近」→「球场」；`pages/nearby` 移出 app.json 归档保留；编辑页支持 `?venue=1` 从 storage `footballer_venue_pick` 带入选定球场（locationChosen 置真，防定位覆盖）。
+- 距离档位：全部距离 / 1km / 5km / 10km / 50km（服务端上限），单胶囊 + showActionSheet。
+- 测试：`/tmp/test_footballer_venues.js` 28 条通过；lite 回归 64 条通过。

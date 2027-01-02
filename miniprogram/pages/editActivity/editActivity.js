@@ -107,6 +107,36 @@ Page({
       } else {
         this.applyPreferences();
       }
+    } else if ('venue' in options) {
+      // 找球场「在这里创建活动」：带入选定球场进入新建态（场地来自地图选点，零手输）
+      this.data.publishNewActivity = true;
+      this.applyPreferences();
+      var pick = null;
+      try {
+        pick = wx.getStorageSync('footballer_venue_pick');
+        wx.removeStorageSync('footballer_venue_pick');
+      } catch (err) {
+        console.warn('read venue pick failed:', err);
+      }
+      if (pick && pick.location && pick.location.name) {
+        var venueLocation = {
+          longitude: Number(pick.location.longitude) || 0,
+          latitude: Number(pick.location.latitude) || 0,
+          name: String(pick.location.name || '').trim().slice(0, 40),
+          court: '',
+          address: String(pick.location.address || '').trim().slice(0, 80)
+        };
+        // 已明确选定球场：迟到的定位结果不得覆盖场地坐标
+        this.data.locationChosen = true;
+        this.data.activityInfo.location = venueLocation;
+        this.data.currentLocation = Object.assign({}, venueLocation);
+        this.data.markers = this.createMarkers(venueLocation);
+        this.setData({
+          'activityInfo.location': venueLocation,
+          currentLocation: this.data.currentLocation,
+          markers: this.data.markers
+        });
+      }
     } else if ('id' in options) {
       // 打开已有数据的活动，因为有id
       this.data.publishNewActivity = false;

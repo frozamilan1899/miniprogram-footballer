@@ -10,6 +10,7 @@ const db = cloud.database()
 const txDb = cloud.database({ throwOnNotFound: false })
 const activities = db.collection('activities')
 const footprints = db.collection('footprints')
+const venues = db.collection('venues')
 const userSettings = db.collection('userSettings')
 const config = require('./config.js')
 
@@ -225,6 +226,48 @@ async function ensureFootprints() {
   footprintsReady = true
 }
 
+let venuesReady = false
+async function ensureVenues() {
+  if (venuesReady) return
+  try {
+    await db.createCollection('venues')
+  } catch (e) {}
+  venuesReady = true
+}
+
+// 找球场数据源（2.0.4.1）：活动创建 / 编辑 / 恢复成功后，把用过的场地聚合进 venues 集合。
+// 场地全部来自地图选点（腾讯地图 POI），无任何用户自由文本；去重键 = 名称 + 坐标（精度 5 位）。
+// useCount 仅内部排序用，对外不返回 openid 与任何计数。
+async function upsertVenue(location) {
+  const name = String((location && location.name) || '').trim().slice(0, 40)
+  const longitude = cleanNumber(location && location.longitude, 0)
+  const latitude = cleanNumber(location && location.latitude, 0)
+  if (!name || (!longitude && !latitude)) return
+  const address = String((location && location.address) || '').trim().slice(0, 80)
+  const poiKey = name + '|' + longitude.toFixed(5) + '|' + latitude.toFixed(5)
+  const now = Date.now()
+  await ensureVenues()
+  const _ = db.command
+  const res = await venues.where({ poiKey: poiKey }).limit(1).get()
+  const existing = res.data && res.data[0]
+  if (existing) {
+    const patch = { useCount: _.inc(1), lastAt: now }
+    if (address && !existing.address) patch.address = address
+    await venues.doc(existing._id).update({ data: patch })
+  } else {
+    await venues.add({ data: {
+      poiKey: poiKey,
+      name: name,
+      address: address,
+      longitude: longitude,
+      latitude: latitude,
+      useCount: 1,
+      firstAt: now,
+      lastAt: now
+    } })
+  }
+}
+
 // 旧快照缺 address（2.0.4.0 前生成的足迹）：按 activityId 从活动文档回填一次；
 // 活动已被删除的保持为空，由客户端兜底显示「地址未记录」
 async function backfillFootprintAddresses(openid, list) {
@@ -431,6 +474,49 @@ async function nearbyAction(openid, event) {
     items: list.slice(skip, skip + limit),
     hasMore: skip + limit < list.length,
     total: list.length
+  })
+}
+
+// 找球场（2.0.4.1）：查询聚合场地库（用户选过的地图选点），按距离排序分页返回。
+// 只回客观字段：名称 / 地址 / 坐标 / 距离；不返回 useCount、openid 或任何用户痕迹。
+// 50km 服务端上限与旧 nearby 保持一致；keyword 选填，按名称 / 地址包含匹配。
+async function venueSearchAction(openid, event) {
+  const skip = Math.max(0, parseInt(event.skip, 10) || 0)
+  const limit = Math.min(50, Math.max(1, parseInt(event.limit, 10) || 20))
+  const lat = cleanNumber(event.lat, 0)
+  const lng = cleanNumber(event.lng, 0)
+  const distance = Math.min(50, Math.max(0, cleanNumber(event.distance, 0)))
+  const keyword = String(event.keyword || '').trim().slice(0, 20)
+  await ensureVenues()
+  const all = []
+  for (let round = 0; round < 10; round++) {
+    const res = await venues.orderBy('useCount', 'desc')
+      .skip(round * 100).limit(100).get()
+    const list = res.data || []
+    if (!list.length) break
+    all.push.apply(all, list)
+    if (list.length < 100) break
+  }
+  const matched = []
+  all.forEach(function (v) {
+    if (!v || !v.name) return
+    if (keyword && String(v.name).indexOf(keyword) === -1 && String(v.address || '').indexOf(keyword) === -1) return
+    const dist = haversineKm(lat, lng, cleanNumber(v.latitude, 0), cleanNumber(v.longitude, 0))
+    if (distance > 0 && dist > distance) return
+    matched.push({
+      _id: v._id,
+      name: v.name,
+      address: v.address || '',
+      longitude: cleanNumber(v.longitude, 0),
+      latitude: cleanNumber(v.latitude, 0),
+      distToLoc: dist.toFixed(2)
+    })
+  })
+  matched.sort(function (a, b) { return Number(a.distToLoc) - Number(b.distToLoc) })
+  return ok({
+    items: matched.slice(skip, skip + limit),
+    hasMore: skip + limit < matched.length,
+    total: matched.length
   })
 }
 
@@ -675,6 +761,11 @@ async function createAction(event, openid) {
   const saved = Object.assign({ _id: res._id }, record)
   const joined = cleanMemberList(saved.signUpList).some(function (m) { return m.openid === openid })
   await upsertFootprint(openid, saved, joined ? '已报名' : '我发起', joined)
+  try {
+    await upsertVenue(saved.location)
+  } catch (err) {
+    console.warn('upsert venue failed:', err && (err.errCode || err.message))
+  }
   return ok(toWriteView(saved, openid))
 }
 
@@ -740,6 +831,11 @@ async function importBatchAction(event, openid) {
     // 只写调用者自己的足迹快照；他人足迹属于他人数据，恢复时不由创建人代写
     const joined = cleanMemberList(saved.signUpList).some(function (m) { return m.openid === openid })
     await upsertFootprint(openid, saved, joined ? '已报名' : '我发起', joined)
+    try {
+      await upsertVenue(saved.location)
+    } catch (err) {
+      console.warn('upsert venue failed:', err && (err.errCode || err.message))
+    }
     created.push(toWriteView(saved, openid))
   }
   return ok({ created: created, skipped: skipped })
@@ -811,6 +907,14 @@ async function updateAction(event, openid) {
     await syncFootprintFields(id, result.before, result.saved)
   } catch (err) {
     console.warn('sync footprint fields failed:', id, err && (err.errCode || err.message))
+  }
+  // 仅当本次保存确实修改了场地时，才聚合进找球场库
+  if (result.patch && result.patch.location !== undefined) {
+    try {
+      await upsertVenue(result.saved.location)
+    } catch (err) {
+      console.warn('upsert venue failed:', err && (err.errCode || err.message))
+    }
   }
   return ok(toWriteView(result.saved, openid))
 }
@@ -1175,6 +1279,8 @@ exports.main = async (event, context) => {
         return await listAction(openid, event)
       case 'nearby':
         return await nearbyAction(openid, event)
+      case 'venueSearch':
+        return await venueSearchAction(openid, event)
       case 'backfillFootprints':
         return await backfillFootprintsAction(openid)
       case 'get':
