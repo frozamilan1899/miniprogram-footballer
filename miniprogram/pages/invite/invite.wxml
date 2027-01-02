@@ -42,7 +42,7 @@
               <text class="invite-main__title">{{locationName}}</text>
               <text class="invite-status {{inProgress ? 'invite-status--ongoing' : (expired ? 'invite-status--muted' : '')}}">{{statusText}}</text>
             </view>
-            <view class="invite-main__primary">{{shortTime}}</view>
+            <view class="invite-main__primary">{{timeRangeText || shortTime}}</view>
             <view class="invite-main__secondary">{{duration}}分钟 · 报名 {{signUpCount}} 人 · 预计 {{expectedCount}} 人</view>
           </view>
         </view>

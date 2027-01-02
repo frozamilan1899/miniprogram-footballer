@@ -76,6 +76,19 @@ function buildShareTitle(activity) {
   return head + ' · ' + (date.getMonth() + 1) + '月' + date.getDate() + '日 ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
 }
 
+// 按活动时长推算时间区间（如 18:00 - 20:00），与首页卡片口径一致；缺省时长按 120 分钟
+function formatTimeRange(time, duration) {
+  var start = Number(time) || 0;
+  if (!start) return '';
+  var minutes = parseInt(duration, 10);
+  if (!Number.isFinite(minutes) || minutes <= 0) minutes = 120;
+  var pad = function (n) { return n < 10 ? '0' + n : String(n); };
+  var startDate = new Date(start);
+  var endDate = new Date(start + minutes * 60 * 1000);
+  return pad(startDate.getHours()) + ':' + pad(startDate.getMinutes()) +
+    ' - ' + pad(endDate.getHours()) + ':' + pad(endDate.getMinutes());
+}
+
 function formatTime(time) {
   var d = new Date(time);
   function pad(n) {
@@ -98,5 +111,6 @@ module.exports = {
   buildShareQuery: buildShareQuery,
   parseShareQuery: parseShareQuery,
   buildShareTitle: buildShareTitle,
-  formatTime: formatTime
+  formatTime: formatTime,
+  formatTimeRange: formatTimeRange
 };
