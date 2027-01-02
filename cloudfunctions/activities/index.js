@@ -13,6 +13,13 @@ const footprints = db.collection('footprints')
 const userSettings = db.collection('userSettings')
 const config = require('./config.js')
 
+// 活动类型白名单（config.activityTypes）：结构化枚举；缺省 / 空串视为未设置，兼容老客户端
+function cleanActivityType(raw) {
+  const type = String(raw || '').trim()
+  if (!type) return ''
+  return config.activityTypes.indexOf(type) !== -1 ? type : ''
+}
+
 function fail(message) {
   return { ok: false, error: message }
 }
@@ -97,7 +104,7 @@ async function withActivityTransaction(id, compute) {
 }
 
 // 把增量名单操作重放到云端最新名单上：op 表达的是「意图」，不依赖客户端快照，重复执行也幂等
-// 取消代填后，名单条目只能代表本人：add 只能加自己，change 只能改自己，remove 限本人或发布者
+// 取消代填后，名单条目只能代表本人：add 只能加自己，change 只能改自己，remove 限本人或创建人
 // ops: [{ list: 'signUpList'|'askForLeaveList', op: 'add'|'remove'|'change', openid?, content?, newContent? }]
 function applyMemberOps(existing, ops, openid) {
   if (!Array.isArray(ops) || !ops.length) return null
@@ -152,15 +159,15 @@ function applyMemberOps(existing, ops, openid) {
       const otherIdx = findSelf(other)
       if (otherIdx !== -1) other.splice(otherIdx, 1)
     } else if (kind === 'remove') {
-      // 优先按 op 指定的身份定位（发布者移除他人），否则按姓名匹配历史无身份条目
+      // 优先按 op 指定的身份定位（创建人移除他人），否则按姓名匹配历史无身份条目
       let idx = opOpenid ? findByOpenid(target, opOpenid) : -1
       if (idx === -1 && content) idx = findLegacyByName(target, content)
       if (idx === -1) continue
       const member = target[idx]
       if (member.openid) {
-        if (member.openid !== openid && !isPublisher) return fail('只有发布者或本人可以移除该成员')
+        if (member.openid !== openid && !isPublisher) return fail('只有创建人或本人可以移除该成员')
       } else if (!isPublisher) {
-        return fail('只有发布者可以移除该成员')
+        return fail('只有创建人可以移除该成员')
       }
       target.splice(idx, 1)
     } else if (kind === 'change') {
@@ -220,6 +227,7 @@ async function upsertFootprint(openid, activity, status, counted) {
     time: Number(activity.time) || 0,
     showTime: String(activity.showTime || '').slice(0, 30),
     venue: String((activity.location && activity.location.name) || '').slice(0, 40),
+    address: String((activity.location && activity.location.address) || '').slice(0, 80),
     status: status,
     counted: counted !== false,
     hosted: activity._openid === openid,
@@ -246,7 +254,7 @@ async function removeFootprint(openid, activityId) {
   }
 }
 
-// 发布者编辑活动后，把主题 / 时间 / 场地等派生字段同步到该活动的全部足迹快照。
+// 创建人编辑活动后，把主题 / 时间 / 场地等派生字段同步到该活动的全部足迹快照。
 // 足迹是快照，不会因编辑活动而重新生成；不更新会让「今年球局」按旧时间年份统计、
 // 近期足迹显示旧标题 / 旧场地。只改展示字段，不动 status / counted / hosted 等个人参与状态。
 async function syncFootprintFields(activityId, before, saved) {
@@ -264,6 +272,9 @@ async function syncFootprintFields(activityId, before, saved) {
   const oldVenue = String((before.location && before.location.name) || '').slice(0, 40)
   const newVenue = String((saved.location && saved.location.name) || '').slice(0, 40)
   if (oldVenue !== newVenue) patch.venue = newVenue
+  const oldAddress = String((before.location && before.location.address) || '').slice(0, 80)
+  const newAddress = String((saved.location && saved.location.address) || '').slice(0, 80)
+  if (oldAddress !== newAddress) patch.address = newAddress
   if (!Object.keys(patch).length) return
   patch.updateTime = Date.now()
   await ensureFootprints()
@@ -368,6 +379,7 @@ async function nearbyAction(openid, event) {
       list.push({
         _id: act._id,
         subject: act.subject,
+        activityType: act.activityType || '',
         time: act.time,
         showTime: act.showTime,
         duration: act.duration,
@@ -406,6 +418,7 @@ function toInviteView(existing, openid) {
   return {
     _id: existing._id,
     subject: existing.subject,
+    activityType: existing.activityType || '',
     time: existing.time,
     showTime: existing.showTime,
     duration: existing.duration,
@@ -419,7 +432,7 @@ function toInviteView(existing, openid) {
   }
 }
 
-// 写操作返回视图：非发布者与邀请页同样脱敏；发布者本就可通过 manage 读到完整文档，
+// 写操作返回视图：非创建人与邀请页同样脱敏；创建人本就可通过 manage 读到完整文档，
 // 因此额外回传 _openid、version 与完整名单（含他人 openid），保证保存后仍能继续管理成员
 function toWriteView(existing, openid) {
   const view = toInviteView(existing, openid)
@@ -441,13 +454,13 @@ async function getAction(event, openid) {
   return ok(toInviteView(existing, openid))
 }
 
-// 编辑页管理视图：仅发布者可读取完整活动文档（含名单 openid 与 version），供增量保存与精确移除成员
+// 编辑页管理视图：仅创建人可读取完整活动文档（含名单 openid 与 version），供增量保存与精确移除成员
 async function manageAction(event, openid) {
   const id = String(event._id || '').trim()
   if (!id) return fail('缺少活动 ID')
   const existing = await getById(id)
   if (!existing) return fail('活动不存在')
-  if (existing._openid !== openid) return fail('只有发布者可以管理活动')
+  if (existing._openid !== openid) return fail('只有创建人可以管理活动')
   return ok(existing)
 }
 
@@ -540,7 +553,7 @@ function sanitizeMemberListsForCreate(rawSignUp, rawAskForLeave, openid) {
 // 名单里的他人 openid 必须原样保留，否则恢复出来的活动只剩一个空壳，备份失去意义。
 // 这里只做一致性收敛，不做身份裁剪：
 //   同一 openid 在同一活动最多一条；报名与请假互斥（同时出现保留报名）；丢弃空展示名。
-// 历史无 openid 的条目原样保留（发布者可管理），不补成发布者。
+// 历史无 openid 的条目原样保留（创建人可管理），不补成创建人。
 function sanitizeMemberListsForRestore(rawSignUp, rawAskForLeave) {
   function normalize(list) {
     const seen = {}
@@ -564,7 +577,7 @@ function sanitizeMemberListsForRestore(rawSignUp, rawAskForLeave) {
   return { signUpList: signUpList, askForLeaveList: askForLeaveList }
 }
 
-// 恢复路径保留备份里真实的邀请关系，只保证去重且包含发布者本人
+// 恢复路径保留备份里真实的邀请关系，只保证去重且包含创建人本人
 function cleanReferredOpenIds(raw, openid) {
   const out = []
   function push(value) {
@@ -592,6 +605,7 @@ function buildRecord(event, openid, options) {
   const record = {
     _openid: openid,
     subject: subject,
+    activityType: cleanActivityType(event.activityType),
     time: time,
     showTime: String(event.showTime || '').slice(0, 30),
     duration: String(event.duration || '120').slice(0, 8),
@@ -611,9 +625,11 @@ function buildRecord(event, openid, options) {
 
 async function createAction(event, openid) {
   const rawSubject = String(event.subject || '').trim()
-  if (rawSubject.length > SUBJECT_MAX) return fail('活动主题不能超过 100 字')
+  if (rawSubject.length > SUBJECT_MAX) return fail('活动标题不能超过 100 字')
+  const rawType = String(event.activityType || '').trim()
+  if (rawType && !cleanActivityType(rawType)) return fail('活动类型不正确')
   const record = buildRecord(event, openid)
-  if (!record) return fail(!rawSubject ? '请填写活动主题' : '请选择活动时间')
+  if (!record) return fail(!rawSubject ? '请填写活动标题' : '请选择活动时间')
   const res = await activities.add({ data: record })
   const saved = Object.assign({ _id: res._id }, record)
   const joined = cleanMemberList(saved.signUpList).some(function (m) { return m.openid === openid })
@@ -621,7 +637,7 @@ async function createAction(event, openid) {
   return ok(toWriteView(saved, openid))
 }
 
-// 没有云端 _id 的条目（本地活动）无法靠 _id 判重：按「发布者 + 主题 + 开球时间」查重。
+// 没有云端 _id 的条目（本地活动）无法靠 _id 判重：按「创建人 + 主题 + 开球时间」查重。
 // 保证同一份备份重复导入、或上次导入成功但响应丢失后重试时幂等，不会产生重复活动。
 async function findSameSignature(openid, record) {
   try {
@@ -680,7 +696,7 @@ async function importBatchAction(event, openid) {
     }
     if (!res) res = await activities.add({ data: record })
     const saved = Object.assign({ _id: res._id }, record)
-    // 只写调用者自己的足迹快照；他人足迹属于他人数据，恢复时不由发布者代写
+    // 只写调用者自己的足迹快照；他人足迹属于他人数据，恢复时不由创建人代写
     const joined = cleanMemberList(saved.signUpList).some(function (m) { return m.openid === openid })
     await upsertFootprint(openid, saved, joined ? '已报名' : '我发起', joined)
     created.push(toWriteView(saved, openid))
@@ -695,7 +711,7 @@ async function updateAction(event, openid) {
   const baseVersion = cleanNumber(event.baseVersion, 0)
   const memberOps = Array.isArray(event.memberOps) ? event.memberOps : []
   const result = await withActivityTransaction(id, function (existing) {
-    if (existing._openid !== openid) return fail('只有发布者可以修改活动')
+    if (existing._openid !== openid) return fail('只有创建人可以修改活动')
     if (isActivityLocked(existing, Date.now())) return fail('活动已开始或结束，不能修改')
     const currentVersion = Number(existing.version) || 0
     if (baseVersion > currentVersion) return fail('活动版本异常，请刷新后重试')
@@ -703,9 +719,14 @@ async function updateAction(event, openid) {
     const patch = { updateTime: Date.now() }
     if (event.subject !== undefined) {
       const subject = String(event.subject || '').trim()
-      if (!subject) return fail('请填写活动主题')
-      if (subject.length > SUBJECT_MAX) return fail('活动主题不能超过 100 字')
+      if (!subject) return fail('请填写活动标题')
+      if (subject.length > SUBJECT_MAX) return fail('活动标题不能超过 100 字')
       patch.subject = subject
+    }
+    if (event.activityType !== undefined) {
+      const rawType = String(event.activityType || '').trim()
+      if (rawType && !cleanActivityType(rawType)) return fail('活动类型不正确')
+      patch.activityType = cleanActivityType(rawType)
     }
     if (event.time !== undefined) {
       const time = cleanNumber(event.time, 0)
@@ -757,7 +778,7 @@ async function removeAction(event, openid) {
   const id = String(event._id || '')
   if (!id) return fail('缺少活动 ID')
   const result = await withActivityTransaction(id, function (existing) {
-    if (existing._openid !== openid) return fail('只有发布者可以删除活动')
+    if (existing._openid !== openid) return fail('只有创建人可以删除活动')
     // 只有未开球的活动才通知订阅者；已开球 / 已结束的活动删除时静默，
     // 避免「清理已结束活动」给历史订阅者误发「活动取消」
     const started = isActivityLocked(existing, Date.now())
@@ -854,7 +875,7 @@ async function renameAction(event, openid) {
   return ok(toWriteView(result.saved, openid))
 }
 
-// 移除成员：只删一条，权限为「本人退出」或「发布者管理」
+// 移除成员：只删一条，权限为「本人退出」或「创建人管理」
 // 取消代填后同一 openid 在一个名单里只有一条；历史数据可能残留同 openid 多条或无 openid 条目，
 // 这两种情况都只删匹配到的第一条，避免误删其他条目
 async function removeMemberAction(event, openid) {
@@ -891,9 +912,9 @@ async function removeMemberAction(event, openid) {
 
     const member = list[idx]
     if (member.openid) {
-      if (!isPublisher && member.openid !== openid) return fail('只有发布者或本人可以移除该成员')
+      if (!isPublisher && member.openid !== openid) return fail('只有创建人或本人可以移除该成员')
     } else if (!isPublisher) {
-      return fail('只有发布者可以移除该成员')
+      return fail('只有创建人可以移除该成员')
     }
     const removedOpenId = member.openid
     list.splice(idx, 1)
@@ -932,7 +953,7 @@ async function removeBatchAction(event, openid) {
     try {
       // 与单条删除保持一致：在事务内读-删活动并消费取消通知名额，避免并发订阅/删除丢通知
       const result = await withActivityTransaction(id, function (existing) {
-        if (existing._openid !== openid) return fail('只有发布者可以删除活动')
+        if (existing._openid !== openid) return fail('只有创建人可以删除活动')
         const started = isActivityLocked(existing, Date.now())
         const consume = started ? null : consumeSubscription(existing, 'cancel', null)
         return {
@@ -1045,6 +1066,7 @@ async function footprintAction(openid) {
       showTime: fp.showTime || '',
       time: fp.time || 0,
       venue: fp.venue || '',
+      address: fp.address || '',
       status: fp.status || '我发起',
       expired: !!(fp.time && fp.time <= now)
     }

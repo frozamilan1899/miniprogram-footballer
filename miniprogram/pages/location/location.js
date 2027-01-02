@@ -9,12 +9,6 @@ Page({
   data: {
     locations: [],
     previousPage: '',
-    // 地图选点后展开的补填表单：可修改名称/地址并补充「球场细分」
-    showPickForm: false,
-    pendingMapLocation: null,
-    pickName: '',
-    pickCourt: '',
-    pickAddress: '',
     saving: false
   },
 
@@ -31,11 +25,6 @@ Page({
   onUnload: function () {
     this.data.locations = [];
     this.data.previousPage = '';
-    this.data.showPickForm = false;
-    this.data.pendingMapLocation = null;
-    this.data.pickName = '';
-    this.data.pickCourt = '';
-    this.data.pickAddress = '';
     this.data.saving = false;
   },
 
@@ -102,24 +91,17 @@ Page({
     _this.queryLocationRecord(_this);
   },
 
-  // 场地只能在地图上选点：带出名称/地址/坐标，展开表单补填「球场细分」后再入库
+  // 场地只能地图选点：名称与地址直接采用地图返回结果，不再提供任何手输字段
   chooseLocation: function () {
     var that = this;
     if (this.data.saving) return;
     wx.chooseLocation({
       success: function (res) {
-        console.log(res);
-        that.setData({
-          showPickForm: true,
-          pendingMapLocation: {
-            longitude: res.longitude,
-            latitude: res.latitude,
-            name: res.name || '',
-            address: res.address || ''
-          },
-          pickName: res.name || '',
-          pickCourt: '',
-          pickAddress: res.address || ''
+        that.savePickedLocation({
+          longitude: Number(res.longitude) || 0,
+          latitude: Number(res.latitude) || 0,
+          name: String(res.name || '').trim().slice(0, 40),
+          address: String(res.address || '').trim().slice(0, 80)
         });
       },
       fail: function (res) {
@@ -132,43 +114,12 @@ Page({
     })
   },
 
-  onPickNameInput: function (e) {
-    this.data.pickName = e.detail.value;
-  },
-
-  onPickCourtInput: function (e) {
-    this.data.pickCourt = e.detail.value;
-  },
-
-  onPickAddressInput: function (e) {
-    this.data.pickAddress = e.detail.value;
-  },
-
-  cancelPickForm: function () {
-    if (this.data.saving) return;
-    this.setData({
-      showPickForm: false,
-      pendingMapLocation: null,
-      pickName: '',
-      pickCourt: '',
-      pickAddress: ''
-    });
-  },
-
   // 云端保存成功后才落本地（saveField 内部写本地缓存），避免云端失败后被下次同步覆盖
-  savePickedLocation: function () {
+  savePickedLocation: function (pick) {
     var that = this;
     if (this.data.saving) return;
-    var name = (this.data.pickName || '').trim();
-    var court = (this.data.pickCourt || '').trim().slice(0, 20);
-    var address = (this.data.pickAddress || '').trim();
-    var pick = this.data.pendingMapLocation;
-    if (!pick) {
-      this.notify('warning', '请先在地图上选点');
-      return;
-    }
-    if (!name) {
-      this.notify('warning', '请填写场地名称');
+    if (!pick || !pick.name) {
+      this.notify('warning', '未获取到场地名称，请重新选点');
       return;
     }
     var locations = wx.getStorageSync(app.globalData.locationsKey) || [];
@@ -177,23 +128,16 @@ Page({
       location: {
         longitude: pick.longitude,
         latitude: pick.latitude,
-        name: name,
-        court: court,
-        address: address
+        name: pick.name,
+        court: '',
+        address: pick.address || ''
       }
     }]);
     this.setData({ saving: true });
     wx.showLoading({ title: '保存中' });
     cloudUserSettings.saveField('locations', next).then(function () {
       wx.hideLoading();
-      that.setData({
-        saving: false,
-        showPickForm: false,
-        pendingMapLocation: null,
-        pickName: '',
-        pickCourt: '',
-        pickAddress: ''
-      });
+      that.setData({ saving: false });
       that.notify('primary', '位置添加成功');
       that.resetLocationList(that);
     }).catch(function (err) {

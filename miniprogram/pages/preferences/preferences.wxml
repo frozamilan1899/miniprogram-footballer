@@ -2,7 +2,7 @@
   <view class="page-body">
     <van-notify id="van-notify" />
 
-    <view class="group-title">发布默认值</view>
+    <view class="group-title">新建活动默认值</view>
     <view class="menu-card">
       <view class="menu-item" bindtap="chooseDuration">
         <view class="menu-item__body">
@@ -24,7 +24,7 @@
         </view>
         <text class="menu-item__value">{{venueText}} ›</text>
       </view>
-      <view class="card-hint">发布活动时自动带出，仍可手动修改</view>
+      <view class="card-hint">创建活动时自动带出，仍可手动修改</view>
     </view>
 
   </view>

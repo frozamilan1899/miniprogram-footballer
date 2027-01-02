@@ -5,12 +5,7 @@
 
     <view class="top-bar-wrap" wx:if="{{!selecting}}">
       <view class="top-bar">
-        <button class="top-bar__avatar-btn" open-type="chooseAvatar" bind:chooseavatar="onChooseAvatar">
-          <image class="top-bar__avatar" src="{{avatarUrl}}"></image>
-        </button>
-        <view class="top-bar__info">
-          <view class="top-bar__name">{{nameNote}}</view>
-        </view>
+        <view class="top-bar__title">我的球局</view>
         <van-button custom-class="top-bar__action" type="primary" size="small" bind:click="toEditPage">+ 新活动</van-button>
       </view>
     </view>
@@ -21,7 +16,7 @@
 
     <view wx:if="{{dataLoaded && activities.length && !selecting}}" class="filter-bar">
       <view class="filter-pill {{filter === 'all' ? 'filter-pill--active' : ''}}" data-filter="all" bindtap="onFilterTap">全部</view>
-      <view class="filter-pill {{filter === 'mine' ? 'filter-pill--active' : ''}}" data-filter="mine" bindtap="onFilterTap">我发布的</view>
+      <view class="filter-pill {{filter === 'mine' ? 'filter-pill--active' : ''}}" data-filter="mine" bindtap="onFilterTap">我创建的</view>
       <view class="filter-pill {{filter === 'joined' ? 'filter-pill--active' : ''}}" data-filter="joined" bindtap="onFilterTap">我参与的</view>
     </view>
 
@@ -30,7 +25,7 @@
         <text class="select-header__title">已选 {{selectedCount}} 场</text>
         <text class="select-header__done" bindtap="exitSelect">完成</text>
       </view>
-      <view class="filter-tip">点击卡片勾选 · 仅自己发布的活动可选</view>
+      <view class="filter-tip">点击卡片勾选 · 仅自己创建的活动可选</view>
     </view>
 
     <view wx:if="{{activities.length && !selecting}}" class="list-header">
@@ -55,10 +50,11 @@
           </view>
           <view class="activity-card__body">
             <view class="activity-card__top">
-              <text class="activity-card__title">{{item.subjectText}}</text>
+              <text wx:if="{{item.typeLabel}}" class="activity-type">{{item.typeLabel}}</text>
+              <text class="activity-card__title">{{item.titleText}}</text>
               <text class="activity-status {{item.inProgress ? 'activity-status--ongoing' : (item.expired ? 'activity-status--muted' : '')}}">{{item.statusText}}</text>
             </view>
-            <view class="activity-card__primary">{{item.shortTime}} · {{item.venueText}}</view>
+            <view class="activity-card__primary">{{item.shortTime}}</view>
             <view class="activity-card__secondary">{{item.duration}}分钟 · 请假 {{item.askForLeaveList.length}} 人</view>
             <view class="activity-progress" wx:if="{{item.expectedCount > 0 && !item.expired}}">
               <view class="activity-progress__track">
@@ -72,7 +68,7 @@
                 <text wx:if="{{!(item.expectedCount > 0)}}" class="activity-card__signup">报名 {{item.signUpList.length}} 人</text>
               </view>
               <text wx:if="{{item.canSwipe && !selecting}}" class="activity-card__hint">左滑复制｜删除</text>
-              <text wx:if="{{selecting && !item.canSwipe}}" class="activity-card__disabled-note">他人发布 · 不可选</text>
+              <text wx:if="{{selecting && !item.canSwipe}}" class="activity-card__disabled-note">他人创建 · 不可选</text>
             </view>
           </view>
         </view>
@@ -104,14 +100,14 @@
         <view class="empty-state__inner"></view>
       </view>
       <view class="empty-state__title">暂无活动</view>
-      <view class="empty-state__desc">{{filter === 'mine' ? '还没有你发布的活动' : (filter === 'joined' ? '还没有你参与的活动' : '发布第一场球局，记录时间、场地与报名')}}</view>
-      <view wx:if="{{filter === 'all'}}" class="empty-state__btn" bindtap="toEditPage">发布第一场活动</view>
+      <view class="empty-state__desc">{{filter === 'mine' ? '还没有你创建的活动' : (filter === 'joined' ? '还没有你参与的活动' : '创建第一场球局，记录时间、场地与报名')}}</view>
+      <view wx:if="{{filter === 'all'}}" class="empty-state__btn" bindtap="toEditPage">创建第一场活动</view>
     </view>
 
     <van-divider wx:if="{{!selecting}}" contentPosition="center">因为足球，所以美丽</van-divider>
 
     <view wx:if="{{selecting}}" class="batch-bar">
-      <text class="batch-bar__all" bindtap="toggleSelectAll">{{allOwnSelected ? '取消全选' : '全选我发布的'}}</text>
+      <text class="batch-bar__all" bindtap="toggleSelectAll">{{allOwnSelected ? '取消全选' : '全选我创建的'}}</text>
       <view class="batch-bar__btn {{selectedCount ? '' : 'batch-bar__btn--disabled'}}" bindtap="onDeleteSelected">删除 {{selectedCount}} 场</view>
     </view>
   </view>

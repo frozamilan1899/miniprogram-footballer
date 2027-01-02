@@ -7,6 +7,7 @@ var sharePayload = require('../../common-js/sharePayload.js');
 var cloudConfig = require('../../common-js/cloudConfig.js');
 var navigation = require('../../common-js/navigation.js');
 var userLocation = require('../../common-js/userLocation.js');
+var activityTypes = require('../../common-js/activityTypes.js');
 
 import Notify from '../../miniprogram_npm/@vant/weapp/notify/notify';
 import Dialog from '../../miniprogram_npm/@vant/weapp/dialog/dialog';
@@ -17,6 +18,7 @@ Page({
     activityId: "",
     activityInfo: {
       subject: "",
+      activityType: activityTypes.DEFAULT_TYPE,
       time: "",
       showTime: "",
       duration: "120",
@@ -35,14 +37,20 @@ Page({
       referredOpenIds: []
     },
     publishNewActivity: true,
-    submitButtonText: '发布活动',
+    submitButtonText: '创建活动',
     submitting: false,
+    activityTypeOptions: activityTypes.options(),
+    // 昵称弹层：报名 / 请假 / 修改本人昵称共用（微信官方 input type="nickname"）
+    nicknameSheetVisible: false,
+    nicknameAction: '',
+    nicknameTitle: '',
+    nicknameConfirmText: '',
+    nicknameValue: '',
+    nicknameSubmitting: false,
     pendingLocationFromPicker: false,
     // 用户已明确选定场地（常用位置选点 / 已保存活动）后，异步定位结果不得再覆盖场地坐标
     locationChosen: false,
     publisher: true,
-    subjectDisabled: false,
-    subjectLen: 0,
     timeDisabled: false,
     locationDisabled: false,
     expired: false,
@@ -77,8 +85,6 @@ Page({
       return options;
     },
     // ------------------------------
-    nameNote: '',
-    // ------------------------------
     showDurationPickerFlag: false,
     durationColumns: ['30', '60', '90', '120', '150', '180'],
     durationDefaultIndex: 3
@@ -96,7 +102,7 @@ Page({
         console.warn('read clone draft failed:', err);
       }
       if (draft) {
-        this.applyCloneConfig(draft, true);
+        this.applyCloneConfig(draft);
         this.data.cloneNotice = true;
       } else {
         this.applyPreferences();
@@ -108,10 +114,10 @@ Page({
       if (String(options.id || '').indexOf('local_act_') === 0) {
         // 尚未上云的本地活动：只读本地，不能把 local_act_ 当云端 ID 请求
         if (!this.queryDataFromCache(true)) {
-          this.notify('warning', '活动不存在或已被发布者删除');
+          this.notify('warning', '活动不存在或已被创建人删除');
         }
       } else {
-        // 始终优先读云端权威数据：发布者走 manage（含名单身份与版本号），其他人走脱敏 get；
+        // 始终优先读云端权威数据：创建人走 manage（含名单身份与版本号），其他人走脱敏 get；
         // 本地缓存只在云端不可用时做只读兜底
         this.queryDataFromCloud();
       }
@@ -123,7 +129,7 @@ Page({
     // 设置按钮文案与转发活动按钮是否可以操作
     this.setData({
       publishNewActivity: this.data.publishNewActivity,
-      submitButtonText: this.data.publishNewActivity ? '发布活动' : '保存修改'
+      submitButtonText: this.data.publishNewActivity ? '创建活动' : '保存修改'
     });
 
     // 这是胶囊按键里的“转发”按钮是否可以显示
@@ -132,9 +138,6 @@ Page({
     } else {
       wx.showShareMenu({});
     }
-
-    // 获取名称备注
-    this.queryNoteRecord(this);
   },
 
   onShow: function(options) {
@@ -175,17 +178,19 @@ Page({
     if (durationIndex < 0) durationIndex = 3;
     this.data.activityInfo.duration = defaultDuration;
     this.data.activityInfo.expectedCount = defaultExpectedCount;
+    this.data.activityInfo.activityType = activityTypes.DEFAULT_TYPE;
     this.setData({
       'activityInfo.duration': defaultDuration,
       'activityInfo.expectedCount': defaultExpectedCount,
+      'activityInfo.activityType': activityTypes.DEFAULT_TYPE,
       expectedCountInput: defaultExpectedCount > 0 ? String(defaultExpectedCount) : '',
       durationDefaultIndex: durationIndex
     });
     this.getCurrentLocation();
   },
 
-  // 从首页左滑复制的草稿进入新建态：保留主题/时长/人数/场地，清空时间、名单与订阅
-  applyCloneConfig: function (config, keepSubject) {
+  // 从首页左滑复制的草稿进入新建态：保留类型/时长/人数/场地，清空时间与名单
+  applyCloneConfig: function (config) {
     var expected = Number(config.expectedCount) || 0;
     var location = Object.assign({
       name: '',
@@ -194,7 +199,8 @@ Page({
     }, userLocation.getFallbackCoordinate(), config.location || {});
     location.court = String(location.court || '').trim().slice(0, 20);
     var activityInfo = {
-      subject: keepSubject ? (config.subject || '') : '',
+      subject: '',
+      activityType: activityTypes.normalize(config.activityType) || activityTypes.DEFAULT_TYPE,
       time: '',
       showTime: '',
       duration: config.duration || '120',
@@ -215,7 +221,6 @@ Page({
     this.data.expired = false;
     this.data.inProgress = false;
     this._memberSnapshot = null;
-    this.data.subjectDisabled = false;
     this.data.timeDisabled = false;
     this.data.locationDisabled = false;
     this.data.pendingLocationFromPicker = false;
@@ -234,12 +239,10 @@ Page({
       currentLocation: this.data.currentLocation,
       markers: markers,
       publishNewActivity: true,
-      submitButtonText: '发布活动',
+      submitButtonText: '创建活动',
       publisher: true,
       expired: false,
       inProgress: false,
-      subjectDisabled: false,
-      subjectLen: String(activityInfo.subject || '').length,
       timeDisabled: false,
       locationDisabled: false
     });
@@ -290,7 +293,7 @@ Page({
     if (!activity || !activity._id || this.isLocalActivityId(activity._id)) {
       return { title: '咱们球场见', imageUrl: '/images/playground.jpg', path: '/pages/activity/activity' };
     }
-    var query = sharePayload.buildShareQuery(activity, wx.getStorageSync(app.globalData.noteKey) || '');
+    var query = sharePayload.buildShareQuery(activity);
     return {
       title: sharePayload.buildShareTitle(activity),
       imageUrl: '/images/playground.jpg',
@@ -299,7 +302,7 @@ Page({
   },
 
   queryDataFromCloud: function() {
-    // 发布者走管理视图（含名单 openid 与 version），其他人回退脱敏只读视图
+    // 创建人走管理视图（含名单 openid 与 version），其他人回退脱敏只读视图
     var that = this;
     wx.showLoading({ title: '加载中' });
     cloudActivities.manage(that.data.activityId).then(function (activity) {
@@ -307,10 +310,10 @@ Page({
       that.data.maskedView = false;
       that.applyLoadedActivity(activity);
     }).catch(function () {
-      // 脱敏的只读视图不含 referredOpenIds，补空数组避免发布者保存时报错
+      // 脱敏的只读视图不含 referredOpenIds，补空数组避免创建人保存时报错
       return cloudActivities.get(that.data.activityId).then(function (activity) {
         that.data.publisher = !!activity.isPublisher;
-        // 脱敏视图没有名单身份：发布者在此视图下不能移除他人成员
+        // 脱敏视图没有名单身份：创建人在此视图下不能移除他人成员
         that.data.maskedView = true;
         if (!Array.isArray(activity.referredOpenIds)) activity.referredOpenIds = [];
         that.applyLoadedActivity(activity);
@@ -318,7 +321,7 @@ Page({
         // 云端明确「活动不存在」时不回退缓存，避免展示已删除活动的旧数据；其余情况回退缓存做只读展示
         var notFound = !!err && err.message === '活动不存在';
         if (notFound || !that.queryDataFromCache()) {
-          that.notify('warning', '活动不存在或已被发布者删除');
+          that.notify('warning', '活动不存在或已被创建人删除');
         }
       });
     }).then(function () {
@@ -352,9 +355,9 @@ Page({
     };
   },
 
-  // 计算每条名单的「是否本人」与「是否可删」：发布者可删任意成员，参与者只能删自己
-  // 取消代填后不存在借用身份的条目，历史无 openid 条目仅发布者可删
-  // 脱敏只读视图（manage 失败回退）没有他人身份，发布者在此视图下不能移除他人成员
+  // 计算每条名单的「是否本人」与「是否可删」：创建人可删任意成员，参与者只能删自己
+  // 取消代填后不存在借用身份的条目，历史无 openid 条目仅创建人可删
+  // 脱敏只读视图（manage 失败回退）没有他人身份，创建人在此视图下不能移除他人成员
   decorateMembers: function (activity) {
     if (!activity) return activity;
     var identity = this.getCurrentIdentity(activity._openid);
@@ -430,7 +433,7 @@ Page({
       if (this.data.activityId == cachedActivity._id) {
         this.data.activityInfo = cachedActivity;
         var ownerId = cachedActivity._openid;
-        // 缓存缺少 _openid 时无法确认归属：按只读处理，不给发布者权限
+        // 缓存缺少 _openid 时无法确认归属：按只读处理，不给创建人权限
         this.data.publisher = !!ownerId && ownerId === this.getCurrentIdentity(ownerId);
         this.data.maskedView = false;
         this.initMemberSnapshot(cachedActivity);
@@ -491,12 +494,11 @@ Page({
       this.data.publisher = isPublisher;
       this.setData({
         publisher: isPublisher,
-        subjectDisabled: !isPublisher || this.data.expired,
         timeDisabled: !isPublisher || this.data.expired,
         locationDisabled: !isPublisher || this.data.expired
       });
     }
-    // 身份就绪后重算名单权限：发布者可删任意成员，参与者只能删自己
+    // 身份就绪后重算名单权限：创建人可删任意成员，参与者只能删自己
     this.decorateMembers(this.data.activityInfo);
     this.setData({ activityInfo: this.data.activityInfo });
   },
@@ -528,11 +530,14 @@ Page({
     console.log(_this.data.activityInfo);
     _this.deleteNoneElementsInArray(_this);
     var expected = _this.data.activityInfo.expectedCount;
+    // 旧活动没有类型：创建人可编辑时默认选中「约球」，只读查看则不预选
+    var type = activityTypes.normalize(_this.data.activityInfo.activityType);
+    if (!type && _this.data.publisher && !_this.data.expired) type = activityTypes.DEFAULT_TYPE;
+    _this.data.activityInfo.activityType = type;
     _this.setData({
       activityInfo: _this.data.activityInfo,
       currentLocation: _this.data.currentLocation,
       markers: _this.data.markers,
-      subjectLen: String((_this.data.activityInfo && _this.data.activityInfo.subject) || '').length,
       expectedCountInput: (expected > 0) ? String(expected) : ''
     });
   },
@@ -540,12 +545,10 @@ Page({
   renderPage: function(_this, disabled) {
     // 渲染页面
     if (!_this.data.publisher || _this.data.expired) {
-      _this.data.subjectDisabled = disabled;
       _this.data.timeDisabled = disabled;
       _this.data.locationDisabled = disabled;
       _this.setData({
         publisher: _this.data.publisher,
-        subjectDisabled: _this.data.subjectDisabled,
         timeDisabled: _this.data.timeDisabled,
         locationDisabled: _this.data.locationDisabled,
         expired: _this.data.expired
@@ -553,27 +556,15 @@ Page({
     }
   },
 
-  setSubjectInput: function(event) {
+  // 活动类型单选：创建人且未过开球时间才可切换
+  onSelectType: function (e) {
     if (!this.guardEditable()) return;
-    var inputStr = (event.detail && event.detail.value !== undefined) ? event.detail.value : event.detail;
-    var subject = inputStr ? String(inputStr) : '';
-    // 不用原生 maxlength 硬截（混合中英文时会少让输最后一个字符），统一按字符数在 JS 里限：
-    // 汉字、英文字母、数字、标点各算 1 个，超过 100 才截断并提示
-    if (subject.length > 100) {
-      subject = subject.slice(0, 100);
-      var now = Date.now();
-      if (!this._subjectLimitAt || now - this._subjectLimitAt > 1500) {
-        this._subjectLimitAt = now;
-        this.notify('danger', '活动主题最多 100 字');
-      }
-    }
-    this.data.activityInfo.subject = subject;
-    // 必须同时回写 value 与计数：只 setData 计数时视图层的 activityInfo.subject 仍是旧值，
-    // 重渲染会把 textarea 内容按旧值重置，出现「计数 99、输入框变空、删了也没反应」的错位
-    this.setData({
-      'activityInfo.subject': subject,
-      subjectLen: subject.length
-    });
+    if (!this.data.publisher) return;
+    var value = activityTypes.normalize(e && e.currentTarget ? e.currentTarget.dataset.value : '');
+    if (!value) return;
+    if (this.data.activityInfo.activityType === value) return;
+    this.data.activityInfo.activityType = value;
+    this.setData({ 'activityInfo.activityType': value });
   },
 
   notify: function(tp, msg) {
@@ -586,20 +577,12 @@ Page({
 
   checkRequiredItem: function() {
     // 必须项判空操作
-    var rawSubject = String(this.data.activityInfo.subject || '');
-    var subject = util.trim(rawSubject);
-    this.data.activityInfo.subject = subject;
-    if (subject !== rawSubject || this.data.subjectLen !== subject.length) {
-      this.setData({ 'activityInfo.subject': subject, subjectLen: subject.length });
-    }
-    if ('' === subject) {
-      this.notify('danger', '请填写活动主题');
+    var type = activityTypes.normalize(this.data.activityInfo.activityType);
+    if ('' === type) {
+      this.notify('danger', '请选择活动类型');
       return true;
     }
-    if (subject.length > 100) {
-      this.notify('danger', '活动主题不能超过 100 字');
-      return true;
-    }
+    this.data.activityInfo.activityType = type;
     if ('' === this.data.activityInfo.showTime) {
       this.notify('danger', '请选择日期和时间');
       return true;
@@ -639,8 +622,10 @@ Page({
       this.data.activityInfo.referredOpenIds.push(app.globalData.openid);
     }
     this.data.activityInfo.updateTime = new Date().getTime();
+    // subject 为服务端必填旧字段：lite 统一由场地名派生（兼容旧版与云端校验）
+    this.data.activityInfo.subject = util.activityTitle(this.data.activityInfo);
     var that = this;
-    this.setData({ submitting: true, submitButtonText: '发布中...' });
+    this.setData({ submitting: true, submitButtonText: '创建中...' });
     var task = cloudActivities.isCloudReady()
       ? cloudActivities.create(this.data.activityInfo)
       : Promise.resolve(localActivities.saveLocalActivity(this.data.activityInfo));
@@ -653,12 +638,12 @@ Page({
         activityInfo: that.data.activityInfo,
         activityId: that.data.activityId
       });
-      that.notify('success', '发布活动成功');
+      that.notify('success', '活动已创建');
       that.refreshListPage();
       that.delayToHomePage(that);
     }).catch(function (err) {
-      that.setData({ submitting: false, submitButtonText: '发布活动' });
-      that.notify('warning', '发布失败：' + (err && err.message ? err.message : '请重试'));
+      that.setData({ submitting: false, submitButtonText: '创建活动' });
+      that.notify('warning', '创建失败：' + (err && err.message ? err.message : '请重试'));
     });
   },
 
@@ -674,7 +659,7 @@ Page({
       return;
     }
     if (!this.data.publisher) {
-      this.notify('warning', '仅可编辑自己发布的活动');
+      this.notify('warning', '仅可编辑自己创建的活动');
       return;
     }
     // 更新活动基本信息并保存到本地
@@ -687,6 +672,8 @@ Page({
     }
     var _this = this;
     this.data.activityInfo.updateTime = new Date().getTime();
+    this.data.activityInfo.subject = util.activityTitle(this.data.activityInfo);
+    this.data.activityInfo.activityType = activityTypes.normalize(this.data.activityInfo.activityType) || activityTypes.DEFAULT_TYPE;
     var memberOps = this.buildMemberOps(this.data.activityInfo);
     this.setData({ submitting: true, submitButtonText: '保存中...' });
     var canUseCloud = cloudActivities.isCloudReady() && !this.isLocalActivityId(this.data.activityId);
@@ -713,13 +700,75 @@ Page({
     });
   },
 
-  // 本人报名 / 请假：取消代填后，名单条目只能代表本人，姓名取自己的备注
-  addLocalName: function(tagId) {
+  // 打开昵称弹层前检查是否已在对应名单中
+  openNicknameSheet: function (e) {
+    if (!this.guardEditable()) return;
+    var tagId = (e && e.currentTarget && e.currentTarget.id) || '';
+    if ('signUp' !== tagId && 'askForLeave' !== tagId) return;
+    var isSignUp = tagId === 'signUp';
+    var listKey = isSignUp ? 'signUpList' : 'askForLeaveList';
+    var identity = this.getCurrentIdentity(this.data.activityInfo._openid);
+    var list = this.data.activityInfo[listKey] || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && (list[i].mine || (identity && list[i].openid === identity))) {
+        this.notify('warning', '你已在' + (isSignUp ? '报名' : '请假') + '名单中');
+        return;
+      }
+    }
+    this._renameTarget = null;
+    this.setData({
+      nicknameSheetVisible: true,
+      nicknameAction: tagId,
+      nicknameTitle: isSignUp ? '报名' : '请假',
+      nicknameConfirmText: isSignUp ? '确认报名' : '确认请假',
+      nicknameValue: '',
+      nicknameSubmitting: false
+    });
+  },
+
+  closeNicknameSheet: function () {
+    if (this.data.nicknameSubmitting) return;
+    this._renameTarget = null;
+    this.setData({
+      nicknameSheetVisible: false,
+      nicknameAction: '',
+      nicknameValue: '',
+      nicknameSubmitting: false
+    });
+  },
+
+  onNicknameInput: function (e) {
+    var value = (e && e.detail && e.detail.value !== undefined) ? e.detail.value : '';
+    this.setData({ nicknameValue: value });
+  },
+
+  submitNicknameSheet: function () {
+    if (this.data.nicknameSubmitting) return;
+    var name = String(this.data.nicknameValue || '').trim();
+    var chars = Array.from(name);
+    if (!chars.length) {
+      this.notify('warning', '请填写昵称');
+      return;
+    }
+    if (chars.length > 20) {
+      name = chars.slice(0, 20).join('');
+      this.setData({ nicknameValue: name });
+    }
+    var action = this.data.nicknameAction;
+    if (action === 'rename') {
+      this.doRenameSelf(name);
+    } else if (action === 'signUp' || action === 'askForLeave') {
+      this.addLocalName(action, name);
+    }
+  },
+
+  // 本人报名 / 请假：名单条目只能代表本人，展示名取微信昵称
+  addLocalName: function(tagId, name) {
     if (!this.guardEditable()) return;
     var isSignUp = ('signUp' === tagId);
-    var name = (this.data.nameNote || '').trim();
-    if (!name) {
-      this.notify('warning', '请先在「我的备注」中设置名字');
+    var displayName = String(name || '').trim();
+    if (!displayName) {
+      this.notify('warning', '请填写昵称');
       return;
     }
     var listKey = isSignUp ? 'signUpList' : 'askForLeaveList';
@@ -736,13 +785,14 @@ Page({
     var task;
     var canUseCloud = cloudActivities.isCloudReady() && !this.data.publishNewActivity && !!this.data.activityId
       && !this.isLocalActivityId(this.data.activityId);
+    this.setData({ nicknameSubmitting: true });
     if (canUseCloud) {
       task = isSignUp
-        ? cloudActivities.signUp(this.data.activityId, name)
-        : cloudActivities.askForLeave(this.data.activityId, name);
+        ? cloudActivities.signUp(this.data.activityId, displayName)
+        : cloudActivities.askForLeave(this.data.activityId, displayName);
     } else {
-      // 新建活动尚未有 ID：先暂存内存名单，发布时随 create 一并上云
-      list.push({ content: name, close: true, openid: identity || '' });
+      // 新建活动尚未有 ID：先暂存内存名单，创建时随 create 一并上云
+      list.push({ content: displayName, close: true, openid: identity || '' });
       this.data.activityInfo[listKey] = list;
       this.data.activityInfo[otherKey] = (this.data.activityInfo[otherKey] || []).filter(function (item) {
         return !item || !identity || item.openid !== identity;
@@ -765,59 +815,76 @@ Page({
       that.decorateMembers(that.data.activityInfo);
       that.setData({
         activityInfo: that.data.activityInfo,
-        activityId: that.data.activityId
+        activityId: that.data.activityId,
+        nicknameSheetVisible: false,
+        nicknameAction: '',
+        nicknameValue: '',
+        nicknameSubmitting: false
       });
-      that.notify('success', name + (isSignUp ? '已加入报名名单' : '已加入请假名单'));
+      that.notify('success', displayName + (isSignUp ? '已加入报名名单' : '已加入请假名单'));
       that.refreshListPage();
     }).catch(function (err) {
+      that.setData({ nicknameSubmitting: false });
       that.notify('warning', '操作失败：' + (err && err.message ? err.message : '请重试'));
     });
   },
 
-  // 点击自己名字改名：只改本人那一条的展示名，不改变报名/请假归属
+  // 点击自己昵称：打开同一弹层修改本人展示名
   onTagTap: function (e) {
     if (!this.guardEditable()) return;
     var listKey = e.currentTarget.dataset.list;
     var dataIndex = parseInt(e.currentTarget.dataset.index, 10);
     var list = this.data.activityInfo[listKey] || [];
     var member = list[dataIndex];
+    if (!member || !member.mine) return;
+    this._renameTarget = { listKey: listKey, index: dataIndex };
+    this.setData({
+      nicknameSheetVisible: true,
+      nicknameAction: 'rename',
+      nicknameTitle: '修改我的昵称',
+      nicknameConfirmText: '保存',
+      nicknameValue: member.content || '',
+      nicknameSubmitting: false
+    });
+  },
+
+  doRenameSelf: function(name) {
+    var target = this._renameTarget;
+    var listKey = target ? target.listKey : '';
+    var dataIndex = target ? target.index : -1;
+    var list = this.data.activityInfo[listKey] || [];
+    var member = list[dataIndex];
     if (!member) return;
-    if (!member.mine) {
-      // 只有本人能改自己的名字
+    if (name === member.content) {
+      this.closeNicknameSheet();
       return;
     }
     var that = this;
-    wx.showModal({
-      title: '修改我的名字',
-      editable: true,
-      placeholderText: '输入新的名字',
-      content: member.content,
-      success: function (res) {
-        if (!res.confirm) return;
-        var name = (res.content || '').trim().slice(0, 20);
-        if (!name) {
-          that.notify('warning', '请填写姓名');
-          return;
-        }
-        if (name === member.content) return;
-        var canUseCloud = cloudActivities.isCloudReady() && !that.data.publishNewActivity && !!that.data.activityId
-          && !that.isLocalActivityId(that.data.activityId);
-        var task = canUseCloud
-          ? cloudActivities.rename(that.data.activityId, name)
-          : Promise.resolve(that.renameLocalMember(listKey, dataIndex, name));
-        task.then(function (saved) {
-          that.data.activityInfo = saved || that.data.activityInfo;
-          that.clearMaskedIfFull(saved);
-          if (canUseCloud) that.initMemberSnapshot(saved);
-          that.deleteNoneElementsInArray(that);
-          that.decorateMembers(that.data.activityInfo);
-          that.setData({ activityInfo: that.data.activityInfo });
-          that.notify('success', '已改名为' + name);
-          that.refreshListPage();
-        }).catch(function (err) {
-          that.notify('warning', '改名失败：' + (err && err.message ? err.message : '请重试'));
-        });
-      }
+    var canUseCloud = cloudActivities.isCloudReady() && !this.data.publishNewActivity && !!this.data.activityId
+      && !this.isLocalActivityId(this.data.activityId);
+    this.setData({ nicknameSubmitting: true });
+    var task = canUseCloud
+      ? cloudActivities.rename(this.data.activityId, name)
+      : Promise.resolve(that.renameLocalMember(listKey, dataIndex, name));
+    task.then(function (saved) {
+      that.data.activityInfo = saved || that.data.activityInfo;
+      that.clearMaskedIfFull(saved);
+      if (canUseCloud) that.initMemberSnapshot(saved);
+      that.deleteNoneElementsInArray(that);
+      that.decorateMembers(that.data.activityInfo);
+      that._renameTarget = null;
+      that.setData({
+        activityInfo: that.data.activityInfo,
+        nicknameSheetVisible: false,
+        nicknameAction: '',
+        nicknameValue: '',
+        nicknameSubmitting: false
+      });
+      that.notify('success', '已改名为' + name);
+      that.refreshListPage();
+    }).catch(function (err) {
+      that.setData({ nicknameSubmitting: false });
+      that.notify('warning', '改名失败：' + (err && err.message ? err.message : '请重试'));
     });
   },
 
@@ -843,12 +910,12 @@ Page({
     var list = that.data.activityInfo[listKey] || [];
     var member = (dataIndex >= 0 && dataIndex < list.length) ? list[dataIndex] : null;
     if (!member) return;
-    // 前端先按权限拦截：发布者可删任意成员，参与者只能删自己
+    // 前端先按权限拦截：创建人可删任意成员，参与者只能删自己
     if (!member.canDelete) {
       if (that.data.publisher && that.data.maskedView && !member.mine) {
         that.notify('warning', '当前为只读视图，请联网后重新进入活动再管理成员');
       } else {
-        that.notify('warning', '只有发布者或本人可以移除该成员');
+        that.notify('warning', '只有创建人或本人可以移除该成员');
       }
       return;
     }
@@ -861,7 +928,7 @@ Page({
       var canUseCloud = cloudActivities.isCloudReady() && !that.data.publishNewActivity && !!that.data.activityId
         && !that.isLocalActivityId(that.data.activityId);
       if (canUseCloud) {
-        // 云端精确删一条：有 openid 按身份+姓名删，历史导入记录按姓名删（仅发布者）
+        // 云端精确删一条：有 openid 按身份+姓名删，历史导入记录按姓名删（仅创建人）
         // 脱敏只读视图不带 openid，本人条目用当前身份补齐，避免被当成历史记录
         var targetOpenId = (member && member.openid) || '';
         if (!targetOpenId && member.mine) {
@@ -1144,46 +1211,4 @@ Page({
     });
   },
 
-  /**
-   * ================================================================
-   * 名称备注相关的代码
-   * ================================================================
-   */
-  queryNoteRecord: function (_this) {
-    console.log("query note record");
-    _this.data.nameNote = wx.getStorageSync(app.globalData.noteKey) || '';
-  },
-
-  // 「+ 我报名 / + 我请假」：取消代填后只能本人报名或请假，姓名取自己的备注
-  inputNameNote: function (e) {
-    if (!this.guardEditable()) return;
-    if (this.data.nameNote.length === 0) {
-      // 提示用户去设置名称备注
-      var that = this;
-      Dialog.confirm({
-        title: '提示',
-        message: '还没有设置名称备注，去设置？',
-        zIndex: 999
-      }).then(() => {
-        // on confirm
-        that.toNotePage();
-      }).catch(() => {
-        // on cancel
-        that.notify('warning', '请稍后在[我的->我的备注]中设置');
-      });
-      return;
-    }
-
-    var tagId = e && e.currentTarget ? e.currentTarget.id : (e && e.target ? e.target.id : '');
-    if ('signUp' === tagId || 'askForLeave' === tagId) {
-      this.addLocalName(tagId);
-    }
-  },
-
-  toNotePage: function () {
-    var page_url = '/pages/note/note?from=editActivity';
-    wx.navigateTo({
-      url: page_url,
-    });
-  },
 })

@@ -1,4 +1,5 @@
 var util = require('../../common-js/util.js');
+var activityTypes = require('../../common-js/activityTypes.js');
 var cloudActivities = require('../../common-js/cloudActivities.js');
 var userLocation = require('../../common-js/userLocation.js');
 
@@ -90,7 +91,8 @@ Page({
       var merged = replace ? items : (that.data.displayActivities || []).concat(items);
       var currentTime = Date.now();
       merged.forEach(function (activity) {
-        activity.subjectText = util.shortSubject(activity.subject, 20);
+        activity.titleText = util.activityTitle(activity);
+        activity.typeLabel = activityTypes.labelOf(activity.activityType);
         var status = util.getActivityStatus(activity, currentTime);
         activity.expired = status.expired;
         activity.inProgress = status.inProgress;

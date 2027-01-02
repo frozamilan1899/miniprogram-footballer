@@ -1,5 +1,4 @@
 const cloudActivities = require('../../common-js/cloudActivities.js');
-const util = require('../../common-js/util.js');
 
 Page({
   data: {
@@ -36,7 +35,8 @@ Page({
       records.forEach(function (item) {
         var showTime = String(item.showTime || '');
         item.dateText = showTime.length >= 10 ? showTime.slice(5, 10) : '';
-        item.subjectText = util.shortSubject(item.subject, 20);
+        item.venueText = item.venue || '待定场地';
+        item.addressText = item.address || '待定场地';
       });
       that.setData({ records: records, dataLoaded: true, loading: false, loadError: false });
     }).catch(function (err) {

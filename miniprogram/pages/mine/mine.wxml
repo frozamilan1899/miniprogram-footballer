@@ -4,22 +4,12 @@
       <button class="avatar-btn" open-type="chooseAvatar" bind:chooseavatar="onChooseAvatar">
         <image class="userAvatar" src="{{avatarUrl}}"></image>
       </button>
-      <view class="profile-info">
-        <view class="profile-name">{{nameNote}}</view>
-      </view>
+      <view class="profile-hint">头像仅本机保存</view>
       <button class="change-btn" open-type="chooseAvatar" bind:chooseavatar="onChooseAvatar">更换 ›</button>
     </view>
 
     <view class="group-title">通用</view>
     <view class="menu-card">
-      <navigator class="menu-item" url="../note/note?from=mine">
-        <view class="menu-item__body">
-          <view class="menu-item__title">我的备注</view>
-          <view class="menu-item__desc">添加名称备注，方便报名或者请假</view>
-        </view>
-        <text class="menu-item__arrow">›</text>
-      </navigator>
-      <view class="menu-divider"></view>
       <navigator class="menu-item" url="../location/location?from=mine">
         <view class="menu-item__body">
           <view class="menu-item__title">常用位置</view>
@@ -31,7 +21,7 @@
       <view class="menu-divider"></view>
       <navigator class="menu-item" url="../preferences/preferences">
         <view class="menu-item__body">
-          <view class="menu-item__title">发布偏好</view>
+          <view class="menu-item__title">默认设置</view>
           <view class="menu-item__desc">默认时长、参与人数与场地</view>
         </view>
         <text class="menu-item__arrow">›</text>

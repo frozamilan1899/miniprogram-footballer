@@ -66,7 +66,6 @@ App({
     openid: "",
     previousActivitiesInfoKey: "previousActivitiesInfo",
     avatarKey: "footballer_avatar_url",
-    noteKey: "footballer_name_note",
     locationsKey: "footballer_locations",
     sceneIdList: [1007, 1008, 1014, 1017, 1036, 1044, 1096, 1107, 1158, 1160],
     shared: false,
@@ -153,13 +152,9 @@ App({
       var pages = getCurrentPages();
       for (var i = 0; i < pages.length; i++) {
         var p = pages[i];
-        if (p.route === 'pages/activity/activity' && p.queryAvatarUrl) p.queryAvatarUrl(p);
-        if (p.route === 'pages/mine/mine' && p.queryNoteRecord) p.queryNoteRecord(p);
-        if (p.route === 'pages/mine/mine' && p.refreshSettings) p.refreshSettings();
+        if (p.route === 'pages/mine/mine' && p.refreshMine) p.refreshMine(p);
         if (p.route === 'pages/location/location' && p.queryLocationRecord) p.queryLocationRecord(p);
-        if (p.route === 'pages/note/note' && p.queryNoteRecord) p.queryNoteRecord(p);
         if (p.route === 'pages/preferences/preferences' && p.loadPreferences) p.loadPreferences();
-        if (p.route === 'pages/editActivity/editActivity' && p.queryNoteRecord) p.queryNoteRecord(p);
       }
     });
   },

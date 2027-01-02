@@ -1,8 +1,7 @@
 const sharePayload = require('../../common-js/sharePayload.js');
 const cloudActivities = require('../../common-js/cloudActivities.js');
 const util = require('../../common-js/util.js');
-
-const app = getApp();
+const activityTypes = require('../../common-js/activityTypes.js');
 
 Page({
   data: {
@@ -10,7 +9,7 @@ Page({
     loading: false,
     activityId: '',
     sourceText: '来自分享卡片快照',
-    subject: '',
+    activityTypeLabel: '',
     dateBadge: '',
     monthText: '',
     dayText: '',
@@ -25,10 +24,16 @@ Page({
     progressColor: '#07C160',
     statusText: '报名中',
     expired: false,
-    note: '',
     signUpList: [],
     askForLeaveList: [],
-    myStatus: ''
+    myStatus: '',
+    // 昵称弹层（报名 / 请假共用，微信官方 input type="nickname"）
+    showNicknameSheet: false,
+    joinKind: '',
+    nicknameTitle: '',
+    nicknameConfirmText: '',
+    nicknameValue: '',
+    nicknameSubmitting: false
   },
 
   onLoad: function (options) {
@@ -80,7 +85,7 @@ Page({
     this.setData({
       invalid: false,
       sourceText: '来自分享卡片快照',
-      subject: util.shortSubject(payload.subject, 20),
+      activityTypeLabel: activityTypes.labelOf(payload.activityType),
       dateBadge: formatted.dateBadge,
       monthText: formatted.monthText,
       dayText: formatted.dayText,
@@ -96,7 +101,6 @@ Page({
       statusText: status.statusText,
       expired: status.expired,
       inProgress: status.inProgress,
-      note: payload.note,
       signUpList: [],
       askForLeaveList: [],
       myStatus: ''
@@ -133,7 +137,7 @@ Page({
         return;
       }
       // 有快照时保留快照展示；无快照时判定邀请失效
-      if (!that.data.subject) {
+      if (!that.data.locationName) {
         that.setData({ loading: false, invalid: true });
       } else {
         that.setData({ loading: false, sourceText: '来自分享卡片快照' });
@@ -161,7 +165,7 @@ Page({
       loading: false,
       activityId: activity._id || this.data.activityId,
       sourceText: '实时云端数据',
-      subject: util.shortSubject(activity.subject, 20),
+      activityTypeLabel: activityTypes.labelOf(activity.activityType),
       dateBadge: formatted.dateBadge,
       monthText: formatted.monthText,
       dayText: formatted.dayText,
@@ -177,15 +181,13 @@ Page({
       statusText: status.statusText,
       expired: status.expired,
       inProgress: status.inProgress,
-      note: '',
       signUpList: signUpList,
       askForLeaveList: askForLeaveList,
       myStatus: myStatus
     });
   },
 
-  join: function (kind) {
-    var that = this;
+  openJoinSheet: function (kind) {
     if (!this.data.activityId) {
       wx.showToast({ title: '活动不存在', icon: 'none' });
       return;
@@ -195,44 +197,66 @@ Page({
       return;
     }
     var isSignUp = kind === 'signUp';
-    var defaultName = wx.getStorageSync(app.globalData.noteKey) || '';
-    wx.showModal({
-      title: isSignUp ? '我要报名' : '我要请假',
-      editable: true,
-      placeholderText: '输入你的姓名',
-      content: defaultName,
-      confirmText: '确定',
-      cancelText: '取消',
-      success: function (res) {
-        if (!res.confirm) return;
-        var name = String(res.content || '').trim();
-        if (!name) {
-          wx.showToast({ title: '请填写姓名', icon: 'none' });
-          return;
-        }
-        wx.showLoading({ title: '提交中' });
-        var task = isSignUp
-          ? cloudActivities.signUp(that.data.activityId, name)
-          : cloudActivities.askForLeave(that.data.activityId, name);
-        task.then(function () {
-          wx.hideLoading();
-          wx.showToast({ title: isSignUp ? '报名成功' : '请假成功', icon: 'success' });
-          // 报名/请假后的刷新必须执行：若此刻有刷新在途，排队再刷一次
-          that.loadCloud(that.data.activityId, false, true);
-        }).catch(function (err) {
-          wx.hideLoading();
-          wx.showToast({ title: (err && err.message) || '操作失败', icon: 'none' });
-        });
-      }
+    if (this.data.myStatus === kind) {
+      wx.showToast({ title: isSignUp ? '你已报名' : '你已请假', icon: 'none' });
+      return;
+    }
+    this.data.joinKind = kind;
+    this.setData({
+      showNicknameSheet: true,
+      nicknameTitle: isSignUp ? '报名' : '请假',
+      nicknameConfirmText: isSignUp ? '确认报名' : '确认请假',
+      nicknameValue: '',
+      nicknameSubmitting: false
+    });
+  },
+
+  closeNicknameSheet: function () {
+    if (this.data.nicknameSubmitting) return;
+    this.setData({ showNicknameSheet: false, nicknameSubmitting: false });
+  },
+
+  onNicknameInput: function (e) {
+    var value = (e && e.detail && e.detail.value !== undefined) ? e.detail.value : '';
+    this.setData({ nicknameValue: value });
+  },
+
+  confirmNickname: function () {
+    if (this.data.nicknameSubmitting) return;
+    var kind = this.data.joinKind || 'signUp';
+    var isSignUp = kind === 'signUp';
+    var name = String(this.data.nicknameValue || '').trim();
+    var chars = Array.from(name);
+    if (!chars.length) {
+      wx.showToast({ title: '请填写昵称', icon: 'none' });
+      return;
+    }
+    if (chars.length > 20) {
+      name = chars.slice(0, 20).join('');
+      this.setData({ nicknameValue: name });
+    }
+    var that = this;
+    this.setData({ nicknameSubmitting: true });
+    var task = isSignUp
+      ? cloudActivities.signUp(this.data.activityId, name)
+      : cloudActivities.askForLeave(this.data.activityId, name);
+    task.then(function () {
+      that.setData({ nicknameSubmitting: false, showNicknameSheet: false, nicknameValue: '' });
+      wx.showToast({ title: isSignUp ? '报名成功' : '请假成功', icon: 'success' });
+      // 报名/请假后的刷新必须执行：若此刻有刷新在途，排队再刷一次
+      that.loadCloud(that.data.activityId, false, true);
+    }).catch(function (err) {
+      that.setData({ nicknameSubmitting: false });
+      wx.showToast({ title: (err && err.message) || '操作失败', icon: 'none' });
     });
   },
 
   doSignUp: function () {
-    this.join('signUp');
+    this.openJoinSheet('signUp');
   },
 
   doAskForLeave: function () {
-    this.join('askForLeave');
+    this.openJoinSheet('askForLeave');
   },
 
   goHome: function () {

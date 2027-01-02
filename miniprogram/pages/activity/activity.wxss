@@ -24,44 +24,12 @@
   box-sizing: border-box;
 }
 
-.top-bar__avatar-btn {
-  display: flex;
-  align-items: center;
-  padding: 0;
-  margin: 0;
-  background: transparent;
-  border: none;
-  line-height: normal;
-  flex-shrink: 0;
-}
-
-.top-bar__avatar-btn::after {
-  border: none;
-}
-
-.top-bar__avatar {
-  display: block;
-  width: 84rpx;
-  height: 84rpx;
-  border-radius: 50%;
-}
-
-.top-bar__info {
+.top-bar__title {
   flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  margin-left: var(--space-sm);
-  overflow: hidden;
-}
-
-.top-bar__name {
-  font-size: var(--font-title);
-  line-height: 44rpx;
+  font-size: 34rpx;
+  line-height: 48rpx;
+  font-weight: 600;
   color: #191919;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .top-bar__action {
@@ -298,6 +266,18 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+.activity-type {
+  flex-shrink: 0;
+  margin-right: 12rpx;
+  padding: 2rpx 12rpx;
+  background: #E8F8EE;
+  border-radius: 8rpx;
+  font-size: 22rpx;
+  line-height: 32rpx;
+  color: #07C160;
+  white-space: nowrap;
 }
 
 .activity-card__title {

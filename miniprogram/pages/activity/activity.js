@@ -4,6 +4,7 @@ const _ = db.command || {};
 var localActivities = require('../../common-js/localActivities.js');
 var cloudActivities = require('../../common-js/cloudActivities.js');
 var util = require('../../common-js/util.js');
+var activityTypes = require('../../common-js/activityTypes.js');
 var userLocation = require('../../common-js/userLocation.js');
 
 import Notify from '../../miniprogram_npm/@vant/weapp/notify/notify';
@@ -24,7 +25,7 @@ Page({
     openid: '',
     activities: [],
     visibleActivities: [],
-    filter: 'all', // all 全部 | mine 我发布的 | joined 我参与的
+    filter: 'all', // all 全部 | mine 我创建的 | joined 我参与的
     selecting: false,
     selectedCount: 0,
     allOwnSelected: false,
@@ -37,8 +38,6 @@ Page({
     loadedCount: 0,
     // 冷启动是否已做过一次全量缓存同步
     fullSynced: false,
-    avatarUrl: '',
-    nameNote: '',
     swipeAction: ''
   },
 
@@ -110,7 +109,8 @@ Page({
     var weekNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
     var identity = app.globalData.cloudOpenId || app.globalData.openid || '';
     for (let i = 0; i < activities.length; i++) {
-      activities[i].subjectText = util.shortSubject(activities[i].subject, 20);
+      activities[i].titleText = util.activityTitle(activities[i]);
+      activities[i].typeLabel = activityTypes.labelOf(activities[i].activityType);
       var status = util.getActivityStatus(activities[i], currentTime);
       activities[i].expired = status.expired;
       activities[i].inProgress = status.inProgress;
@@ -187,7 +187,6 @@ Page({
   },
 
   onQuery: function(_this) {
-    _this.queryAvatarUrl(_this);
     _this.loadActivitiesPage(0, true).then(function () {
       wx.stopPullDownRefresh();
     });
@@ -337,7 +336,7 @@ Page({
     if (!item) return;
     if (this.data.selecting) {
       if (!item.canSwipe) {
-        this.notify('warning', '只有自己发布的活动可以删除');
+        this.notify('warning', '只有自己创建的活动可以删除');
         return;
       }
       item.selected = !item.selected;
@@ -354,7 +353,7 @@ Page({
     var list = this.data.activities || [];
     var own = list.filter(function (a) { return a && a.canSwipe; });
     if (!own.length) {
-      this.notify('warning', '还没有你发布的活动');
+      this.notify('warning', '还没有你创建的活动');
       return;
     }
     var allSelected = own.every(function (a) { return a.selected; });
@@ -521,7 +520,7 @@ Page({
     }
   },
 
-  // 左滑复制：带出该活动的主题/时长/人数/场地，进入新建态，时间与名单清空
+  // 左滑复制：带出该活动的类型/时长/人数/场地，进入新建态，时间与名单清空
   copyActivity: function (id, instance) {
     var activityInfo = this.findActivity(id);
     if (!activityInfo || !activityInfo.canSwipe) {
@@ -531,7 +530,7 @@ Page({
     var location = activityInfo.location || {};
     var fallback = userLocation.getFallbackCoordinate();
     var draft = {
-      subject: activityInfo.subject || '',
+      activityType: activityTypes.normalize(activityInfo.activityType) || activityTypes.DEFAULT_TYPE,
       duration: activityInfo.duration || '120',
       expectedCount: Number(activityInfo.expectedCount) || 0,
       location: {
@@ -551,31 +550,6 @@ Page({
     wx.navigateTo({
       url: '/pages/editActivity/editActivity?clone=1'
     });
-  },
-
-  onChooseAvatar: function (e) {
-    console.log(e.detail.avatarUrl)
-    this.data.avatarUrl = e.detail.avatarUrl;
-    this.setData({
-      avatarUrl: this.data.avatarUrl
-    });
-    this.saveAvatarUrl(this)
-  },
-
-  queryAvatarUrl: function(_this) {
-    if (0 == _this.data.openid.length) return;
-    _this.data.avatarUrl = wx.getStorageSync(app.globalData.avatarKey) || app.globalData.avatarUrl;
-    app.globalData.avatarUrl = _this.data.avatarUrl;
-    _this.data.nameNote = wx.getStorageSync(app.globalData.noteKey) || '';
-    _this.setData({
-      avatarUrl: _this.data.avatarUrl,
-      nameNote: _this.data.nameNote
-    });
-  },
-
-  saveAvatarUrl: function(_this) {
-    wx.setStorageSync(app.globalData.avatarKey, _this.data.avatarUrl);
-    app.globalData.avatarUrl = _this.data.avatarUrl;
   },
 
   deleteActivity: function (id, instance) {

@@ -1,5 +1,7 @@
 // 云端活动数据访问封装：云端为权威数据源，本地缓存仅用于同步读取与离线展示
 const CACHE_KEY = 'footballer_local_activities';
+const util = require('./util.js');
+const activityTypes = require('./activityTypes.js');
 
 function writeCache(activities) {
   const list = Array.isArray(activities) ? activities : [];
@@ -92,8 +94,13 @@ function writeCacheWithPending(cloudItems) {
   return writeCache(list.concat(kept));
 }
 
+// 兼容服务端校验：subject 为必填旧字段，lite 下统一由场地名派生（旧版也能正常显示标题）
 function create(activity) {
-  return call('create', activity).then(function (saved) {
+  const payload = Object.assign({}, activity, {
+    subject: util.activityTitle(activity),
+    activityType: activityTypes.normalize(activity.activityType) || activityTypes.DEFAULT_TYPE
+  });
+  return call('create', payload).then(function (saved) {
     const cache = readCache().filter(function (item) { return item._id !== saved._id; });
     cache.unshift(saved);
     writeCache(cache);
@@ -108,7 +115,8 @@ function update(activity, options) {
     _id: activity._id,
     baseVersion: activity.version || 0,
     memberOps: Array.isArray(opts.memberOps) ? opts.memberOps : [],
-    subject: activity.subject,
+    subject: util.activityTitle(activity),
+    activityType: activityTypes.normalize(activity.activityType) || activityTypes.DEFAULT_TYPE,
     time: activity.time,
     showTime: activity.showTime,
     duration: activity.duration,
@@ -304,7 +312,8 @@ function importPending(pending) {
         return {
           // 带原云端 _id 恢复：他人足迹快照与分享链接仍指向同一场活动；云端已存在则跳过不重复创建
           _id: item._id,
-          subject: item.subject,
+          subject: util.activityTitle(item),
+          activityType: activityTypes.normalize(item.activityType),
           time: item.time,
           showTime: item.showTime,
           duration: item.duration,
@@ -366,7 +375,7 @@ function restoreActivitiesFromBackup(backupActivities) {
       if (id && id.indexOf('local_act_') !== 0) cloudIds[id] = true;
     });
     const pending = backup.filter(function (item) {
-      if (!item || !item.subject || !item.time) return false;
+      if (!item || !item.time) return false;
       if (item._id && cloudIds[item._id]) return false;
       return isMine(item);
     });

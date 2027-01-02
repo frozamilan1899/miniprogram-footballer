@@ -43,19 +43,13 @@
   box-sizing: border-box;
 }
 
-.profile-info {
+.profile-hint {
   flex: 1;
   min-width: 0;
   margin-left: var(--space-md);
-}
-
-.profile-name {
-  font-size: 32rpx;
-  line-height: 46rpx;
-  color: #191919;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 24rpx;
+  line-height: 34rpx;
+  color: #888888;
 }
 
 .change-btn {

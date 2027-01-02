@@ -2,7 +2,6 @@
 // 所有云端读写串行排队，避免「保存」与「进入我的页拉取」并发导致旧值覆盖新值
 const localSettings = require('./localSettings.js')
 
-const NOTE_KEY = 'footballer_name_note'
 const LOCATIONS_KEY = 'footballer_locations'
 
 let queue = Promise.resolve()
@@ -28,10 +27,7 @@ function call(action, data) {
 }
 
 function writeLocal(field, value) {
-  if (field === 'nameNote') {
-    if (value) wx.setStorageSync(NOTE_KEY, value);
-    else wx.removeStorageSync(NOTE_KEY)
-  } else if (field === 'locations') {
+  if (field === 'locations') {
     wx.setStorageSync(LOCATIONS_KEY, Array.isArray(value) ? value : [])
   } else if (field === 'preferences') {
     localSettings.savePreferences(value || {})
@@ -39,7 +35,6 @@ function writeLocal(field, value) {
 }
 
 function readLocal(field) {
-  if (field === 'nameNote') return wx.getStorageSync(NOTE_KEY) || ''
   if (field === 'locations') return wx.getStorageSync(LOCATIONS_KEY) || []
   return localSettings.getPreferences()
 }
@@ -53,13 +48,11 @@ function syncFromCloud() {
     return call('get').then(function (data) {
       if (!data) {
         const localPayload = {
-          nameNote: readLocal('nameNote'),
           locations: readLocal('locations'),
           preferences: readLocal('preferences')
         }
         return call('save', localPayload).catch(function () { return null })
       }
-      writeLocal('nameNote', data.nameNote || '')
       writeLocal('locations', data.locations || [])
       if (data.preferences) writeLocal('preferences', data.preferences)
       return data

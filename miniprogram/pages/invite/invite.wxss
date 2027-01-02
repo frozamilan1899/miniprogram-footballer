@@ -417,3 +417,88 @@
   0%, 100% { opacity: 0.45; }
   50% { opacity: 1; }
 }
+
+/* 活动类型徽标：标题前小标签 */
+.invite-type {
+  flex-shrink: 0;
+  margin-right: 12rpx;
+  padding: 2rpx 12rpx;
+  background: #E8F8EE;
+  border-radius: 8rpx;
+  font-size: 22rpx;
+  line-height: 32rpx;
+  color: #07C160;
+  white-space: nowrap;
+}
+
+/* 微信昵称填写弹层（报名 / 请假共用） */
+.nickname-sheet {
+  padding: 36rpx 32rpx 28rpx;
+}
+
+.nickname-sheet__title {
+  font-size: 36rpx;
+  line-height: 50rpx;
+  font-weight: 600;
+  color: #191919;
+}
+
+.nickname-sheet__sub {
+  margin-top: 8rpx;
+  font-size: 26rpx;
+  line-height: 36rpx;
+  color: #888888;
+}
+
+.nickname-sheet__input {
+  margin-top: 28rpx;
+  height: 96rpx;
+  padding: 0 24rpx;
+  border: 2rpx solid #07C160;
+  border-radius: 16rpx;
+  font-size: 32rpx;
+  line-height: 92rpx;
+  color: #191919;
+  box-sizing: border-box;
+}
+
+.nickname-sheet__placeholder {
+  color: #B0B0B0;
+}
+
+.nickname-sheet__hint {
+  margin-top: 12rpx;
+  font-size: 24rpx;
+  line-height: 34rpx;
+  color: #888888;
+}
+
+.nickname-sheet__btn {
+  margin-top: 28rpx;
+  height: 88rpx;
+  line-height: 88rpx;
+  padding: 0;
+  border: none;
+  border-radius: 16rpx;
+  background: #07C160;
+  color: #FFFFFF;
+  font-size: 32rpx;
+  font-weight: 500;
+}
+
+.nickname-sheet__btn[disabled] {
+  background: #7FD8A6;
+  color: #FFFFFF;
+}
+
+.nickname-sheet__btn::after {
+  border: none;
+}
+
+.nickname-sheet__note {
+  margin-top: 16rpx;
+  text-align: center;
+  font-size: 22rpx;
+  line-height: 32rpx;
+  color: #B0B0B0;
+}

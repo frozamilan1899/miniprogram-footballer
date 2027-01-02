@@ -67,3 +67,15 @@
   - 邀请页报名/请假不写名称备注、不订阅通知，与编辑页（备注名 + 订阅入口）不一致
   - 编辑页保存 / 报名 / 移除成员后 `refreshListPage` 会把首页重置回第 1 页，列表滚动位置丢失
 - 回复使用简体中文
+
+## 2.0.4.0（精简版 lite，审核规避 UGC 改动）
+
+- 取消自由文本输入：活动主题、名单自定义名称、名称备注、场地手输三项、发起人备注全部移除；`pages/note` 已删除（app.json 同步）。
+- 新增结构化字段 `activityType`（单选枚举，客户端 `common-js/activityTypes.js` 与服务端 `cloudfunctions/activities/config.js.activityTypes` 两处保持一致）：`pickup 约球 / friendly 友谊赛 / match 正式比赛 / training 队内训练 / coaching 教学培训 / other 其他`；云函数 create/update 白名单校验，`list/manage/get/nearby` 均返回；旧客户端不传该字段时存空串，旧活动无类型不显示徽标，编辑页发布者默认选中「约球」。
+- 活动标题 = 场地名（`util.activityTitle`，无场地为「待定场地」）；云函数仍必填的 `subject` 字段由客户端派生后提交（`cloudActivities.create/update/importPending`），旧版 2.0.3.1 读 lite 数据时标题也显示场地名；`restoreActivitiesFromBackup` 不再要求备份条目带 subject。
+- 报名/请假/改名改为底部弹层 + 微信官方 `<input type="nickname">`，展示名存 `content`（≤20 字符，客户端按字符截断与云端一致）；云函数名单操作协议不变。
+- 分享标题为「足球活动邀请 · {活动类型} · M月D日 HH:mm」（`activityTypes.labelOf`，无类型 / 非法类型退化为「足球活动邀请 · M月D日 HH:mm」）；链接只带 `id,t,d,n,a,ty,c,e`（`sharePayload.js`），旧链接带 `s/r` 仍可解析；旧客户端打开仅带 id 的链接自动走云端加载。
+- 常用位置页只保留地图选点（名称/地址直接用地图返回，court 留空），进页选点成功即保存云端。
+- 足迹记录：标题 = 日期 + 场地名，副行 = 场地地址（云函数 footprints 快照新增 `address` 字段，`myFootprint` 返回）；足迹「我创建的」统计项与各页文案统一为工具口径（创建/邀请/创建人，不再出现「发布/转发」）。
+- 首页顶栏固定「我的球局」+「+ 新活动」，不再显示头像与名称备注；我的页头像旁仅提示「头像仅本机保存」。
+- 测试：`/tmp/test_footballer_lite.js` 60 条通过；旧 `test_footballer_*.js` 中关于主题/备注/旧文案的断言已过时（mock 未提供新模块），非产品回归。

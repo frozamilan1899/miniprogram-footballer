@@ -6,10 +6,10 @@ const DEFAULT_PREFERENCES = {
   useFirstLocationAsDefault: false
 };
 
+const LEGACY_NOTE_KEY = 'footballer_name_note';
 const BACKUP_KEYS = [
   'footballer_local_activities',
   'footballer_avatar_url',
-  'footballer_name_note',
   'footballer_locations',
   'footballer_local_openid',
   'footballer_preferences'
@@ -88,6 +88,7 @@ function applyBackupData(data) {
   BACKUP_KEYS.forEach(function (key) {
     wx.removeStorageSync(key);
   });
+  wx.removeStorageSync(LEGACY_NOTE_KEY);
   Object.keys(data.storage).forEach(function (key) {
     if (BACKUP_KEYS.indexOf(key) !== -1) {
       wx.setStorageSync(key, data.storage[key]);
@@ -100,6 +101,7 @@ function clearAllLocalData() {
   BACKUP_KEYS.forEach(function (key) {
     wx.removeStorageSync(key);
   });
+  wx.removeStorageSync(LEGACY_NOTE_KEY);
   wx.removeStorageSync(PENDING_RESTORE_KEY);
 }
 

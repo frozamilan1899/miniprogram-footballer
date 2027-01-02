@@ -5,5 +5,7 @@ module.exports = {
   templates: {
     progress: '9pBjK8fdwRqcjTXBvgL7ueMpQnSiq_xvw8caYB08hTg',
     cancel: 'GpsR26bk9DN8Z_oEQB2X0XiWtQRLj56oXaAKyqFDVjc'
-  }
+  },
+  // 活动类型白名单（结构化枚举，服务端校验）：新增 / 改名需同步客户端 common-js/activityTypes.js
+  activityTypes: ['pickup', 'friendly', 'match', 'training', 'coaching', 'other']
 };

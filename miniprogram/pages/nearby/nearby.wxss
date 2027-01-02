@@ -129,6 +129,18 @@
   justify-content: space-between;
 }
 
+.activity-type {
+  flex-shrink: 0;
+  margin-right: 12rpx;
+  padding: 2rpx 12rpx;
+  background: #E8F8EE;
+  border-radius: 8rpx;
+  font-size: 22rpx;
+  line-height: 32rpx;
+  color: #07C160;
+  white-space: nowrap;
+}
+
 .activity-card__title {
   flex: 1;
   font-size: 32rpx;

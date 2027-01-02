@@ -20,8 +20,8 @@
     <view wx:if="{{records.length}}" class="record-card">
       <view wx:for="{{records}}" wx:key="_id" class="record-item">
         <view class="record-item__body">
-          <view class="record-item__title">{{item.dateText}} {{item.subjectText}}</view>
-          <view class="record-item__desc">{{item.venue || '待定场地'}}</view>
+          <view class="record-item__title">{{item.dateText}} {{item.venueText}}</view>
+          <view class="record-item__desc">{{item.addressText}}</view>
         </view>
         <text class="record-item__status {{item.status == '请假' ? 'record-item__status--muted' : ''}}">{{item.status}}</text>
       </view>

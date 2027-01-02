@@ -67,6 +67,11 @@ function venueText(location) {
   return court ? name + ' · ' + court : name;
 }
 
+// 活动标题：取消自由主题后统一用场地名作标题（未选场地为「待定场地」）
+function activityTitle(activity) {
+  return venueText(activity && activity.location) || '待定场地';
+}
+
 function showToast(content) {
   wx.showToast({
     icon: 'none',
@@ -115,6 +120,7 @@ module.exports = {
   shortSubject: shortSubject,
   getProgressColor: getProgressColor,
   venueText: venueText,
+  activityTitle: activityTitle,
   showToast: showToast,
   formatDate: formatDate
 }

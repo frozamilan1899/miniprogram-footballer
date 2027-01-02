@@ -22,10 +22,11 @@
     <view wx:if="{{displayActivities.length}}" class="activity-list">
       <view class="activity-card" wx:for="{{visibleActivities}}" wx:key="_id" wx:for-item="item">
         <view class="activity-card__top">
-          <text class="activity-card__title">{{item.subjectText}}</text>
+          <text wx:if="{{item.typeLabel}}" class="activity-type">{{item.typeLabel}}</text>
+          <text class="activity-card__title">{{item.titleText}}</text>
           <text class="activity-status {{item.inProgress ? 'activity-status--ongoing' : (item.expired ? 'activity-status--muted' : '')}}">{{item.statusText}}</text>
         </view>
-        <view class="activity-card__primary">{{item.showTime}} · {{item.venueText}}</view>
+        <view class="activity-card__primary">{{item.showTime}}</view>
         <view class="activity-card__secondary">{{item.duration}}分钟 · 报名 {{item.signUpCount}} 人 · {{item.distToLoc}} km</view>
         <block wx:if="{{item.expectedCount > 0 && !item.expired}}">
           <view class="activity-card__divider"></view>
@@ -50,7 +51,7 @@
         <view class="empty-state__inner"></view>
       </view>
       <view class="empty-state__title">{{loadError ? '加载失败' : '暂无附近活动'}}</view>
-      <view class="empty-state__desc">{{loadError ? '网络或定位异常，请稍后再试' : '其他球友发布的活动会显示在这里'}}</view>
+      <view class="empty-state__desc">{{loadError ? '网络或定位异常，请稍后再试' : '附近可报名的活动会显示在这里'}}</view>
       <view class="empty-state__btn" bindtap="onRefreshTap">{{loadError ? '重新加载' : '刷新看看'}}</view>
     </view>
 

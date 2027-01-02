@@ -8,7 +8,7 @@
     </view>
 
     <block wx:else>
-      <view wx:if="{{loading && !subject}}" class="invite-loading">
+      <view wx:if="{{loading && !locationName}}" class="invite-loading">
         <view class="invite-skeleton">
           <view class="invite-skeleton__header"></view>
           <view class="invite-skeleton__body">
@@ -38,10 +38,11 @@
           </view>
           <view class="invite-main">
             <view class="invite-main__top">
-              <text class="invite-main__title">{{subject}}</text>
+              <text wx:if="{{activityTypeLabel}}" class="invite-type">{{activityTypeLabel}}</text>
+              <text class="invite-main__title">{{locationName}}</text>
               <text class="invite-status {{inProgress ? 'invite-status--ongoing' : (expired ? 'invite-status--muted' : '')}}">{{statusText}}</text>
             </view>
-            <view class="invite-main__primary">{{shortTime}} · {{locationName}}</view>
+            <view class="invite-main__primary">{{shortTime}}</view>
             <view class="invite-main__secondary">{{duration}}分钟 · 报名 {{signUpCount}} 人 · 预计 {{expectedCount}} 人</view>
           </view>
         </view>
@@ -52,7 +53,6 @@
           </view>
           <text class="invite-progress__text">报名 <text class="invite-progress__num" style="color: {{progressColor}};">{{signUpCount}}</text>/{{expectedCount}} 人</text>
           </view>
-          <view class="invite-note" wx:if="{{note}}">发起人备注：{{note}}</view>
         </view>
       </view>
 
@@ -76,11 +76,22 @@
 
       <view class="info-card">
         <view class="info-card__title">关于这条邀请</view>
-        <view class="info-card__desc" wx:if="{{sourceText == '实时云端数据'}}">名单实时同步，报名或请假后所有球友立即可见。</view>
+        <view class="info-card__desc" wx:if="{{sourceText == '实时云端数据'}}">名单实时同步，报名或请假后，持链接打开本页即可看到最新名单。</view>
         <view class="info-card__desc" wx:else>当前展示分享时的内容快照，暂不支持在线报名；联网后会自动加载实时名单。</view>
       </view>
       </block>
     </block>
+
+    <van-popup show="{{showNicknameSheet}}" position="bottom" round bind:close="closeNicknameSheet">
+      <view class="nickname-sheet">
+        <view class="nickname-sheet__title">{{nicknameTitle}}</view>
+        <view class="nickname-sheet__sub">用微信昵称，球友一眼认出你</view>
+        <input class="nickname-sheet__input" type="nickname" value="{{nicknameValue}}" placeholder="点击使用微信昵称" placeholder-class="nickname-sheet__placeholder" maxlength="-1" bindinput="onNicknameInput" bindblur="onNicknameInput" bindconfirm="confirmNickname" />
+        <view class="nickname-sheet__hint">输入框聚焦后，键盘上方会出现「微信昵称」，点一下自动填入</view>
+        <button class="nickname-sheet__btn" disabled="{{nicknameSubmitting}}" bindtap="confirmNickname">{{nicknameSubmitting ? '提交中...' : nicknameConfirmText}}</button>
+        <view class="nickname-sheet__note">昵称只在本活动名单中显示 · 可随时修改</view>
+      </view>
+    </van-popup>
 
     <view class="bottom-bar">
       <view wx:if="{{!invalid && !expired && sourceText == '实时云端数据'}}" class="bottom-bar__actions">

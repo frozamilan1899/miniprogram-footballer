@@ -78,16 +78,11 @@ Page({
             }
             wx.showModal({
               title: '导入数据恢复',
-              content: '导入会覆盖当前本地数据与云端个人设置；备份中我发布的、云端已不存在的活动会重新上传，其余活动以云端为准，确认恢复？',
+              content: '导入会覆盖当前本地数据与云端个人设置；备份中我创建的、云端已不存在的活动会重新上传，其余活动以云端为准，确认恢复？',
               confirmColor: '#FA5151',
               confirmText: '确认导入',
               success: function (confirmRes) {
                 if (!confirmRes.confirm) return;
-                const backupNote = String((parsed.storage && parsed.storage.footballer_name_note) || '').trim();
-                if (backupNote.length > 20) {
-                  wx.showToast({ title: '备注超过 20 字', icon: 'none' });
-                  return;
-                }
                 // 先取出备份里的活动，再写本地：后续同步会以云端为准覆盖缓存
                 const backupActivities = Array.isArray(parsed.storage.footballer_local_activities)
                   ? parsed.storage.footballer_local_activities : [];

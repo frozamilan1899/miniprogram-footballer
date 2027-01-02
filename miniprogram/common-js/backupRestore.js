@@ -6,7 +6,6 @@ const cloudUserSettings = require('./cloudUserSettings.js');
 
 function readRestoredSettings() {
   return {
-    nameNote: wx.getStorageSync('footballer_name_note') || '',
     locations: wx.getStorageSync('footballer_locations') || [],
     preferences: localSettings.getPreferences()
   };

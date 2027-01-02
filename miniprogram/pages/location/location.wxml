@@ -7,31 +7,11 @@
       <text class="list-header__count" wx:if="{{locations.length}}">共 {{locations.length}} 处</text>
     </view>
 
-    <view wx:if="{{showPickForm}}" class="manual-form">
-      <view class="manual-form__title">地图已选点，可补充球场细分</view>
-      <view class="manual-field">
-        <text class="manual-label">场地名称</text>
-        <input class="manual-input" placeholder="请输入场地名称" placeholder-class="input-placeholder" value="{{pickName}}" bindinput="onPickNameInput" />
-      </view>
-      <view class="manual-field">
-        <text class="manual-label">球场细分</text>
-        <input class="manual-input" placeholder="如 3号场（选填）" placeholder-class="input-placeholder" maxlength="20" value="{{pickCourt}}" bindinput="onPickCourtInput" />
-      </view>
-      <view class="manual-field">
-        <text class="manual-label">场地地址</text>
-        <input class="manual-input" placeholder="选填" placeholder-class="input-placeholder" value="{{pickAddress}}" bindinput="onPickAddressInput" />
-      </view>
-      <view class="manual-actions">
-        <button class="manual-btn manual-btn--primary" bindtap="savePickedLocation">保存</button>
-        <button class="manual-btn manual-btn--default" bindtap="cancelPickForm">取消</button>
-      </view>
-    </view>
-
     <view wx:if="{{locations.length}}" class="location-list">
       <van-swipe-cell right-width="{{65}}" wx:for="{{locations}}" wx:key="_id" wx:for-item="item" data-index="{{index}}" async-close bind:click="toPreviousPage" bind:close="onCellClose">
         <view class="location-card">
           <view class="location-card__name">{{item.location.name}}{{item.location.court ? ' · ' + item.location.court : ''}}</view>
-          <view class="location-card__address">{{item.location.address || '未填写地址'}}</view>
+          <view class="location-card__address">{{item.location.address || '暂无地址'}}</view>
           <view class="location-card__foot">
             <text class="location-card__hint">左滑可删除</text>
             <text class="location-card__action">{{previousPage === 'editActivity' ? '选用 ›' : '查看 ›'}}</text>
@@ -46,12 +26,12 @@
         <view class="empty-state__inner"></view>
       </view>
       <view class="empty-state__title">暂无常用位置</view>
-      <view class="empty-state__desc">添加常用场地，发布活动时一键选用</view>
+      <view class="empty-state__desc">添加常用场地，创建活动时一键选用</view>
     </view>
 
   </view>
 
   <view class="bottom-bar">
-    <button class="bottom-btn bottom-btn--primary" bindtap="chooseLocation">地图选点添加场地</button>
+    <button class="bottom-btn bottom-btn--primary" disabled="{{saving}}" bindtap="chooseLocation">{{saving ? '保存中...' : '地图选点添加场地'}}</button>
   </view>
 </view>

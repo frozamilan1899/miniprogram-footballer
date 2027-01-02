@@ -8,34 +8,31 @@ Page({
   data: {
     appVersion: cloudConfig.getAppVersion(),
     avatarUrl: '',
-    nameNote: '',
     locationCount: 0
   },
 
   onLoad: function (options) {
-    this.queryNoteRecord(this);
+    this.refreshMine(this);
   },
 
   onShow: function () {
     var that = this;
     this.setData({ appVersion: cloudConfig.getAppVersion() });
     cloudUserSettings.syncFromCloud().then(function () {
-      that.queryNoteRecord(that);
+      that.refreshMine(that);
     });
   },
 
   onPullDownRefresh: function() {
-    this.queryNoteRecord(this);
+    this.refreshMine(this);
   },
 
-  queryNoteRecord: function (_this) {
+  refreshMine: function (_this) {
     _this.data.avatarUrl = wx.getStorageSync(app.globalData.avatarKey) || app.globalData.avatarUrl;
     app.globalData.avatarUrl = _this.data.avatarUrl;
-    _this.data.nameNote = wx.getStorageSync(app.globalData.noteKey) || '我的备注';
     const locations = wx.getStorageSync(app.globalData.locationsKey) || [];
     _this.setData({
       avatarUrl: _this.data.avatarUrl,
-      nameNote: _this.data.nameNote,
       locationCount: Array.isArray(locations) ? locations.length : 0
     });
     wx.stopPullDownRefresh();
@@ -62,7 +59,7 @@ Page({
   showAbout: function () {
     wx.showModal({
       title: '关于咱们球场见',
-      content: '咱们球场见 v' + cloudConfig.getAppVersion() + '\n面向足球群的约球与足迹记录工具：发起比赛、在线报名请假、查看附近球局与活动通知，记录自己的足球足迹。',
+      content: '咱们球场见 v' + cloudConfig.getAppVersion() + '\n面向足球群的约球与足迹记录工具：创建活动、在线报名请假、查看附近球局与活动通知，记录自己的足球足迹。',
       confirmColor: '#07C160',
       showCancel: false
     });

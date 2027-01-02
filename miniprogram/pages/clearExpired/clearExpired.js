@@ -4,7 +4,7 @@ const localSettings = require('../../common-js/localSettings.js');
 const cloudActivities = require('../../common-js/cloudActivities.js');
 const cloudUserSettings = require('../../common-js/cloudUserSettings.js');
 
-// 与首页一致：只有明确属于自己发布的活动才可清理
+// 与首页一致：只有明确属于自己创建的活动才可清理
 // 缺少 _openid 的条目（脱敏视图）无法确认归属，一律不计入、不删除
 function isOwnActivity(activity) {
   if (!activity) return false;
@@ -72,7 +72,7 @@ Page({
     const that = this;
     wx.showModal({
       title: '清理已结束活动',
-      content: '将删除 ' + expired + ' 场我发布的已结束活动，他人活动与未结束的活动不受影响，确认清理？',
+      content: '将删除 ' + expired + ' 场我创建的已结束活动，他人活动与未结束的活动不受影响，确认清理？',
       confirmColor: '#07C160',
       success: function (res) {
         if (!res.confirm) return;
@@ -142,7 +142,7 @@ Page({
     const that = this;
     wx.showModal({
       title: '清空全部数据',
-      content: '将清空本地与云端数据：您发布的活动、个人足迹、备注、常用位置与偏好设置；他人活动与足迹不受影响，确认清空？',
+      content: '将清空本地与云端数据：您创建的活动、个人足迹、常用位置与偏好设置；他人活动与足迹不受影响，确认清空？',
       confirmColor: '#FA5151',
       confirmText: '确认清空',
       success: function (res) {

@@ -1,13 +1,10 @@
 // 转发活动分享载荷编解码：本地单机版用 URL 快照承载只读信息，接云后优先按 id 读云端
 const util = require('./util.js');
+const activityTypes = require('./activityTypes.js');
 
 function clamp(value, max) {
   var str = String(value === undefined || value === null ? '' : value);
   return str.length > max ? str.slice(0, max) : str;
-}
-
-function singleLine(value) {
-  return String(value === undefined || value === null ? '' : value).replace(/[\r\n]+/g, ' ').trim();
 }
 
 // 场地名按长度截断后可能把「 · 细分」中的细分切掉，留下悬空的「 · 」；
@@ -18,7 +15,8 @@ function cleanVenueTail(value) {
     .trim();
 }
 
-function buildShareQuery(activity, note) {
+// lite：链接只带活动 id 与结构化字段（不再携带主题 / 发起人备注自由文本）
+function buildShareQuery(activity) {
   var parts = [];
   function add(key, value) {
     if (value === undefined || value === null || value === '') return;
@@ -26,14 +24,13 @@ function buildShareQuery(activity, note) {
   }
   var location = activity.location || {};
   add('id', activity._id);
-  add('s', clamp(singleLine(activity.subject), 30));
   add('t', activity.time);
   add('d', clamp(activity.duration, 8));
   add('n', cleanVenueTail(clamp(util.venueText(location), 20)));
   add('a', clamp(location.address, 30));
+  add('ty', activity.activityType);
   add('c', (activity.signUpList || []).length);
   add('e', activity.expectedCount || 0);
-  add('r', clamp(note, 20));
   return parts.join('&');
 }
 
@@ -48,31 +45,34 @@ function parseShareQuery(options) {
       return String(raw);
     }
   }
-  var subject = singleLine(read('s'));
+  // 兼容旧版链接（带 s / r 等旧参数，忽略即可）与 lite 链接（无 s）
   var time = Number(read('t'));
-  if (!subject || !time || isNaN(time)) {
+  if (!time || isNaN(time)) {
     return null;
   }
   return {
     id: read('id'),
-    subject: subject,
     time: time,
     duration: read('d') || '120',
     locationName: read('n') || '待定场地',
     locationAddress: read('a'),
+    activityType: read('ty') || '',
     signUpCount: Math.max(0, parseInt(read('c'), 10) || 0),
-    expectedCount: Math.max(0, parseInt(read('e'), 10) || 0),
-    note: read('r')
+    expectedCount: Math.max(0, parseInt(read('e'), 10) || 0)
   };
 }
 
+// 分享标题：固定文案 + 结构化活动类型，不带任何用户自定义文本。
+// 模板「足球活动邀请 · {活动类型} · M月D日 HH:mm」；旧活动无类型 / 类型非法时退化为
+// 「足球活动邀请 · M月D日 HH:mm」，不出现多余分隔符。
 function buildShareTitle(activity) {
-  var subject = util.shortSubject(activity.subject || '足球活动', 20);
-  var showTime = String(activity.showTime || '');
-  var timePart = showTime.length >= 16 ? showTime.slice(5, 16) : showTime;
-  var place = cleanVenueTail(clamp(util.venueText(activity.location), 12));
-  var tail = [timePart, place].filter(Boolean).join(' · ');
-  return (tail ? tail + '｜' : '') + subject;
+  var time = Number(activity && activity.time) || 0;
+  var typeLabel = activityTypes.labelOf(activity && activity.activityType);
+  var head = typeLabel ? ('足球活动邀请 · ' + typeLabel) : '足球活动邀请';
+  if (!time) return head;
+  var date = new Date(time);
+  function pad(n) { return n < 10 ? '0' + n : String(n); }
+  return head + ' · ' + (date.getMonth() + 1) + '月' + date.getDate() + '日 ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
 }
 
 function formatTime(time) {
